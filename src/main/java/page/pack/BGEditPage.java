@@ -472,6 +472,7 @@ public class BGEditPage extends Page {
 		jlst.revalidate();
 		jlst.repaint();
 	}
+
 	private void setupBackgroundGallery() {
 		applyPreviews();
 		DefaultListCellRenderer renderer = new DefaultListCellRenderer();
