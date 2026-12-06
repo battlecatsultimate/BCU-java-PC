@@ -7,6 +7,7 @@ import common.battle.data.MaskUnit;
 import common.util.unit.Level;
 import common.util.unit.LevelInterface;
 import common.util.unit.Magnification;
+import page.JL;
 import page.Page;
 import utilpc.Interpret;
 import utilpc.UtilPC;
@@ -52,7 +53,7 @@ public class EntityAbilities extends Page {
 
         for (int i = 0; i < ls.size(); i++) {
             Interpret.ProcDisplay disp = ls.get(i);
-            add(proc[i] = Interpret.newLabel(disp.toString()));
+            add(proc[i] = new JL(disp.toString()));
             proc[i].setBorder(BorderFactory.createEtchedBorder());
             proc[i].setIcon(disp.getIcon());
             Interpret.setUnderline(proc[i]);

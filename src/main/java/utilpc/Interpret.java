@@ -21,7 +21,6 @@ import common.util.stage.info.StageInfo;
 import common.util.unit.*;
 import io.BCJSON;
 import main.MainBCU;
-import page.JL;
 import page.MainLocale;
 import page.Page;
 
@@ -975,16 +974,6 @@ public class Interpret extends Data {
         df.applyPattern(format);
         return Double.parseDouble(df.format(number));
     }
-
-    // A label with the usual etched border, whose text can be outlined (see OutlineText), instead of a plain JLabel
-    public static JL newLabel(String text) {
-        JL label = new JL();
-
-        label.setText(text);
-
-        return label;
-    }
-
 
     public static void setUnderline(JLabel label) {
         label.addMouseListener(new MouseAdapter() {
