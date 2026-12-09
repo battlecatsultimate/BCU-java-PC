@@ -28,6 +28,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -981,11 +982,11 @@ public class Interpret extends Data {
             public void mouseClicked(MouseEvent e) {
                 JLabel j = (JLabel) e.getComponent();
                 Font f = j.getFont();
-                Map<java.awt.font.TextAttribute, Object> attrs = new HashMap<>(f.getAttributes());
-                if (java.awt.font.TextAttribute.UNDERLINE_ON.equals(attrs.get(java.awt.font.TextAttribute.UNDERLINE)))
-                    attrs.put(java.awt.font.TextAttribute.UNDERLINE, -1);
+                Map<TextAttribute, Object> attrs = new HashMap<>(f.getAttributes());
+                if (TextAttribute.UNDERLINE_ON.equals(attrs.get(TextAttribute.UNDERLINE)))
+                    attrs.put(TextAttribute.UNDERLINE, -1);
                 else
-                    attrs.put(java.awt.font.TextAttribute.UNDERLINE, java.awt.font.TextAttribute.UNDERLINE_ON);
+                    attrs.put(TextAttribute.UNDERLINE, TextAttribute.UNDERLINE_ON);
                 j.setFont(f.deriveFont(attrs));
             }
         });
