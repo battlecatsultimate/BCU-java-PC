@@ -295,7 +295,7 @@ public class Interpret extends Data {
                     if (inds.size() == me.getAtkCount()) {
                         l.add(new ProcDisplay(key, ics.get(i++), null));
                     } else {
-                        l.add(new ProcDisplay(key + " " + getAtkNumbers(inds), ics.get(i++), null));
+                        l.add(new ProcDisplay(key + " " + getAtkNumbers(me, inds), ics.get(i++), null));
                     }
                 }
             }
@@ -469,7 +469,7 @@ public class Interpret extends Data {
                     if (inds.size() == du.getAtkCount())
                         l.add(new ProcDisplay(key, procIcons.get(i), atkMapProc.get(i)));
                     else
-                        l.add(new ProcDisplay(key + " " + getAtkNumbers(inds), procIcons.get(i), atkMapProc.get(i)));
+                        l.add(new ProcDisplay(key + " " + getAtkNumbers(du, inds), procIcons.get(i), atkMapProc.get(i)));
                     i++;
                 }
             }
@@ -956,6 +956,49 @@ public class Interpret extends Data {
 
                 return builder.append(" Attack]").toString();
         }
+    }
+
+    /**
+     * get the text which tells which attacks a proc belongs to. If the entity has multiple attack sets,
+     * the text tells the attack set and the attack number inside of the attack set of each attack
+     * @param me   Data of the entity
+     * @param inds Numbers of the attacks, 1 is the first attack in the data
+     */
+    private static String getAtkNumbers(MaskEntity me, List<Integer> inds) {
+        if (me.getAtkSetCount() <= 1)
+            return getAtkNumbers(inds);
+
+        StringBuilder builder = new StringBuilder();
+
+        for (int i = 0; i < inds.size(); i++) {
+            int set = me.getAtkModel(inds.get(i) - 1).getSet();
+            int num = 1;
+
+            for (int j = 0; j < inds.get(i) - 1; j++)
+                if (me.getAtkModel(j).getSet() == set)
+                    num++;
+
+            set++;
+
+            if (i > 0)
+                builder.append(" ");
+
+            switch (CommonStatic.getConfig().lang) {
+                case ZH:
+                    builder.append("[第 ").append(set).append(" 組, 第 ").append(num).append(" 次攻擊]");
+                    break;
+                case KR:
+                    builder.append("[").append(set).append(" 번째 세트, ").append(num).append(" 번째 공격]");
+                    break;
+                case JP:
+                    builder.append("[").append(set).append(" セット目, ").append(num).append(" 回目の攻撃]");
+                    break;
+                default:
+                    builder.append("[").append(getNumberExtension(set)).append(" set, ").append(getNumberExtension(num)).append(" attack]");
+            }
+        }
+
+        return builder.toString();
     }
 
     public static String getNumberExtension(int i) {

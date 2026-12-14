@@ -11,10 +11,12 @@ import common.pack.IndexContainer.Indexable;
 import common.pack.PackData;
 import common.pack.UserProfile;
 import common.util.Animable;
+import common.util.Data;
 import common.util.anim.AnimCE;
 import common.util.anim.AnimU;
 import common.util.anim.AnimU.UType;
 import common.util.lang.Editors;
+import common.util.lang.MultiLangCont;
 import common.util.pack.Background;
 import common.util.pack.Soul;
 import common.util.stage.Music;
@@ -80,6 +82,11 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
     private final JBTN copy = new JBTN(MainLocale.PAGE, "copy");
     private final JBTN link = new JBTN(MainLocale.PAGE, "link");
     private final JTG comm = new JTG(MainLocale.INFO, "common");
+    private final JComboBox<String> jcbst = new JComboBox<>(); // attack set selection
+    private final JTF jtsw = new JTF(); // weight of the attack set
+    private final JTG seqt = new JTG(MainLocale.PAGE, "atkseq"); // use attack sets in order
+    private int curSet = 0;
+    private boolean setBusy = false;
     private final JTF atkn = new JTF();
     private final JL lpst = new JL(MainLocale.INFO, "postaa");
     private final JL vpst = new JL();
@@ -91,6 +98,8 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
     private final JL vitv = new JL();
     private final JComboBox<AnimCE> jcba = new JComboBox<>();
     private final JComboBox<Soul> jcbs = new JComboBox<>();
+    private final JComboBox<Music> jcbh = new JComboBox<>();
+    private boolean soundChanging = false;
     private final JTG hbbo = new JTG(MainLocale.INFO, "kbbounce");
     private final JTG bobo = new JTG(MainLocale.INFO, "bossbounce");
     private final ListJtfPolicy ljp = new ListJtfPolicy();
@@ -169,8 +178,8 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         PackData.UserPack p = UserProfile.getUserPack(pack);
         SupPage<?> ans;
 
-        if ((ce.getPack() instanceof Enemy && get(jli.getSelectedIndex()).dire != -1)
-                || (ce.getPack() instanceof Form && get(jli.getSelectedIndex()).dire != 1)) { // todo: verify if dire is changed later
+        if ((ce.getPack() instanceof Enemy && get(toGlobal(jli.getSelectedIndex())).dire != -1)
+                || (ce.getPack() instanceof Form && get(toGlobal(jli.getSelectedIndex())).dire != 1)) { // todo: verify if dire is changed later
             if (p != null) {
                 ans = new AbEnemyFindPage(this, pack, p.desc.dependency.toArray(new String[0]));
             } else {
@@ -255,6 +264,13 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         add(link);
         add(back);
         set(atkn);
+        set(jtsw);
+        add(jcbst);
+        add(seqt);
+        //TODO place the tooltips somewhere else
+        jtsw.setToolTipText("<html>Weight of the selected attack set.<br>a weight of 0 means the attack set is never used.</html>");
+        seqt.setToolTipText("<html>If enabled, the attack sets are used in order and the weight is the amount of times a set is used.</html>");
+        jcbst.setToolTipText("Attack set which is edited. Each attack set uses its own attack animation, additional attack animations can be added in the animation editor.");
         set(lpst);
         set(vpst);
         set(litv);
@@ -265,12 +281,37 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         set(vres);
         add(comm);
         add(jcbs);
+        add(jcbh);
         add(hbbo);
         add(bobo);
         Vector<Soul> vec = new Vector<>();
         vec.add(null);
         vec.addAll(UserProfile.getAll(pack, Soul.class));
         jcbs.setModel(new DefaultComboBoxModel<>(vec));
+        Vector<Music> sounds = new Vector<>();
+        sounds.add(null);
+        sounds.addAll(UserProfile.getAll(pack, Music.class));
+        jcbh.setModel(new DefaultComboBoxModel<>(sounds));
+        jcbh.setRenderer((list, music, index, isSelected, cellHasFocus) -> {
+            JLabel label = (JLabel) new DefaultListCellRenderer().getListCellRendererComponent(list, music, index, isSelected, cellHasFocus);
+
+            if (music == null) {
+                label.setText(Page.get(MainLocale.PAGE, "default"));
+            } else if (music.getID() != null) {
+                String text = Data.trio(music.getID().id) + ".ogg";
+
+                if (Identifier.DEF.equals(music.getID().pack)) {
+                    String name = MultiLangCont.getStatic().MUSNAME.getCont(music.getID().id);
+
+                    if (name != null && !name.isEmpty())
+                        text += " - " + name;
+                }
+
+                label.setText(text);
+            }
+
+            return label;
+        });
         if (editable) {
             add(jcba);
             Vector<AnimCE> vda = new Vector<>();
@@ -311,6 +352,7 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         atkn.setEnabled(editable);
         comm.setEnabled(editable);
         jcbs.setEnabled(editable);
+        jcbh.setEnabled(editable);
         hbbo.setEnabled(editable);
         bobo.setEnabled(editable);
 
@@ -382,13 +424,17 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         set(jspm, x, y, 1850, 100, 350, 900);
         mpt.componentResized(x, y);
 
-        set(jspi, x, y, 350, 100, 300, 350);
+        set(jcbst, x, y, 350, 100, 140, 50); // attack set selection
+        set(jtsw, x, y, 490, 100, 70, 50); // attack set weight
+        set(seqt, x, y, 560, 100, 90, 50); // attack sets sequence toggle
+        set(jspi, x, y, 350, 150, 300, 250); //atk list
         set(add, x, y, 350, 450, 150, 50);
         set(rem, x, y, 500, 450, 150, 50);
         set(copy, x, y, 350, 500, 150, 50);
         set(link, x, y, 500, 500, 150, 50);
         set(comm, x, y, 350, 550, 300, 50);
         set(atkn, x, y, 350, 600, 300, 50);
+        set(jcbh, x, y, 350, 400, 300, 50); // custom hitsound list
 
         set(lra, x, y, 50, 400, 100, 50);
         set(fra, x, y, 150, 400, 200, 50);
@@ -465,7 +511,7 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         fwd.setText(String.valueOf(ce.width));
         ftb.setText(String.valueOf(ce.tba));
         fbs.setText(String.valueOf(ce.base));
-        vpst.setText(String.valueOf(ce.getPost()));
+        vpst.setText(String.valueOf(ce.getPost(curSet)));
         vitv.setText(String.valueOf(ce.getItv()));
         ftp.setText(String.valueOf(ce.touch));
         fct.setText(String.valueOf(ce.loop));
@@ -479,9 +525,42 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
 
         mpt.setData(ce.rep.proc);
 
+        int animCount = ce.getPack().anim.getAtkAnimCount();
+
+        if (curSet >= animCount)
+            curSet = animCount - 1;
+
+        if (curSet < 0)
+            curSet = 0;
+
+        if (ce.getAtkIndexes(curSet).length == 0) {
+            if (editable) {
+                // an attack set always needs an attack, so the list isn't empty
+                AtkDataModel adm = new AtkDataModel(ce);
+                adm.set = curSet;
+                ce.atks = Arrays.copyOf(ce.atks, ce.atks.length + 1);
+                ce.atks[ce.atks.length - 1] = adm;
+            } else {
+                curSet = 0;
+            }
+        }
+
+        setBusy = true;
+        String[] setNames = new String[animCount];
+        for (int i = 0; i < animCount; i++)
+            setNames[i] = "Attack " + (i + 1);
+        jcbst.setModel(new DefaultComboBoxModel<>(setNames));
+        jcbst.setSelectedIndex(curSet);
+        jtsw.setText(String.valueOf(ce.getAtkSetWeight(curSet)));
+        jtsw.setEnabled(editable);
+        seqt.setSelected(ce.setSequence);
+        seqt.setEnabled(editable);
+        setBusy = false;
+
         int[][] raw = ce.rawAtkData();
+        int[] setIdx = ce.getAtkIndexes(curSet);
         int pre = 0;
-        int n = ce.atks.length;
+        int n = setIdx.length;
 
         extra.clear();
 
@@ -500,14 +579,15 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
 
         String[] ints = new String[n];
 
-        for (int i = 0; i < ce.atks.length; i++) {
-            ints[i] = i + 1 + " " + ce.atks[i].str;
+        for (int k = 0; k < setIdx.length; k++) {
+            int i = setIdx[k];
+            ints[k] = k + 1 + " " + ce.atks[i].str;
             pre += raw[i][1];
-            if (pre >= ce.getAnimLen())
-                ints[i] += " (out of range)";
+            if (pre >= ce.getAnimLen(curSet))
+                ints[k] += " (out of range)";
         }
 
-        int ix = ce.atks.length;
+        int ix = setIdx.length;
 
         for (AtkDataModel atk : extra)
             ints[ix++] = atk.str;
@@ -522,7 +602,7 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         if (ind >= ints.length)
             ind = ints.length - 1;
 
-        setA(ind);
+        setA(toGlobal(ind));
 
         jli.setSelectedIndex(ind);
 
@@ -577,13 +657,37 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
             setData(ce);
         });
 
+        jcbst.addActionListener(e -> {
+            if (setBusy || changing)
+                return;
+
+            int set = jcbst.getSelectedIndex();
+
+            if (set < 0 || set == curSet)
+                return;
+
+            curSet = set;
+            changing = true;
+            setData(ce);
+            jli.setSelectedIndex(0);
+            setA(toGlobal(0));
+            changing = false;
+        });
+
+        seqt.setLnr(e -> {
+            if (setBusy || changing)
+                return;
+
+            ce.setSequence = seqt.isSelected();
+        });
+
         jli.addListSelectionListener(e -> {
             if (changing || jli.getValueIsAdjusting())
                 return;
             changing = true;
             if (jli.getSelectedIndex() == -1)
                 jli.setSelectedIndex(0);
-            setA(jli.getSelectedIndex());
+            setA(toGlobal(jli.getSelectedIndex()));
             changing = false;
         });
 
@@ -591,12 +695,14 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
 
             @Override
             public void reordered(int ori, int fin) {
-                if (ori < ce.atks.length) {
-                    if (fin >= ce.atks.length)
-                        fin = ce.atks.length - 1;
+                int[] setIdx = ce.getAtkIndexes(curSet);
+
+                if (ori < setIdx.length) {
+                    if (fin >= setIdx.length)
+                        fin = setIdx.length - 1;
                     List<AtkDataModel> l = new ArrayList<>();
                     Collections.addAll(l, ce.atks);
-                    l.add(fin, l.remove(ori));
+                    l.add(setIdx[fin], l.remove(setIdx[ori]));
                     ce.atks = l.toArray(new AtkDataModel[0]);
                 }
                 setData(ce);
@@ -613,33 +719,33 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         add.setLnr(e -> {
             changing = true;
             int n = ce.atks.length;
-            int ind = jli.getSelectedIndex();
-            if (ind >= ce.atks.length)
-                ind = ce.atks.length - 1;
+            int[] setIdx = ce.getAtkIndexes(curSet);
+            int sel = jli.getSelectedIndex();
+            // the new attack is placed after the selected attack, and belongs to the selected attack set
+            int ind = setIdx[Math.max(0, Math.min(sel, setIdx.length - 1))];
             AtkDataModel[] datas = new AtkDataModel[n + 1];
-            if (ind + 1 >= 0)
-                System.arraycopy(ce.atks, 0, datas, 0, ind + 1);
+            System.arraycopy(ce.atks, 0, datas, 0, ind + 1);
             ind++;
             datas[ind] = new AtkDataModel(ce);
-            if (n - ind >= 0)
-                System.arraycopy(ce.atks, ind, datas, ind + 1, n - ind);
+            datas[ind].set = curSet;
+            System.arraycopy(ce.atks, ind, datas, ind + 1, n - ind);
             ce.atks = datas;
             setData(ce);
-            jli.setSelectedIndex(ind);
+            jli.setSelectedIndex(toDisplay(ind));
             setA(ind);
             changing = false;
         });
 
-        rem.setLnr(e -> remAtk(jli.getSelectedIndex()));
+        rem.setLnr(e -> remAtk(toGlobal(jli.getSelectedIndex())));
 
         copy.setLnr(e -> {
             changing = true;
             int n = ce.atks.length;
-            int ind = jli.getSelectedIndex();
+            int ind = toGlobal(jli.getSelectedIndex());
             ce.atks = Arrays.copyOf(ce.atks, n + 1);
             ce.atks[n] = ce.atks[ind].clone();
             setData(ce);
-            jli.setSelectedIndex(n);
+            jli.setSelectedIndex(toDisplay(n));
             setA(n);
             changing = false;
         });
@@ -647,11 +753,11 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         link.setLnr(e -> {
             changing = true;
             int n = ce.atks.length;
-            int ind = jli.getSelectedIndex();
+            int ind = toGlobal(jli.getSelectedIndex());
             ce.atks = Arrays.copyOf(ce.atks, n + 1);
             ce.atks[n] = ce.atks[ind];
             setData(ce);
-            jli.setSelectedIndex(n);
+            jli.setSelectedIndex(toDisplay(n));
             setA(n);
             changing = false;
         });
@@ -662,6 +768,15 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
             ce.getPack().anim = (AnimCE) jcba.getSelectedItem();
             setData(ce);
 
+        });
+
+        jcbh.addActionListener(arg0 -> {
+            if (soundChanging || aet.adm == null)
+                return;
+
+            Music m = (Music) jcbh.getSelectedItem();
+
+            aet.adm.sound = m == null ? null : m.getID();
         });
 
         jcbs.addActionListener(arg0 -> {
@@ -687,6 +802,25 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
 
             ce.bossBounce = bobo.isSelected();
         });
+    }
+
+    private int toGlobal(int display) {
+        int[] idx = ce.getAtkIndexes(curSet);
+
+        return display < idx.length ? idx[Math.max(0, display)] : ce.atks.length + display - idx.length;
+    }
+
+    private int toDisplay(int global) {
+        int[] idx = ce.getAtkIndexes(curSet);
+
+        if (global >= ce.atks.length)
+            return idx.length + global - ce.atks.length;
+
+        for (int i = 0; i < idx.length; i++)
+            if (idx[i] == global)
+                return i;
+
+        return 0;
     }
 
     private AtkDataModel get(int ind) {
@@ -792,6 +926,13 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
                         v[0] = -1;
                     ce.loop = v[0];
                 }
+                if (jtf == jtsw) {
+                    int[] weights = new int[Math.max(ce.getAtkSetCount(), curSet + 1)];
+                    for (int i = 0; i < weights.length; i++)
+                        weights[i] = ce.getAtkSetWeight(i);
+                    weights[curSet] = Math.max(0, v[0]);
+                    ce.setWeights = weights;
+                }
                 if (jtf == fwp) {
                     if (v[0] < 0)
                         v[0] = 0;
@@ -813,6 +954,7 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
 
     private void remAtk(int ind) {
         changing = true;
+        int disp = toDisplay(ind);
         int n = ce.atks.length;
         if (ind >= n) {
             AtkDataModel rematk = extra.remove(ind - n);
@@ -848,11 +990,13 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
             ce.atks = datas;
         }
         setData(ce);
-        ind--;
-        if (ind < 0)
-            ind = 0;
-        jli.setSelectedIndex(ind);
-        setA(ind);
+        disp--;
+        if (disp < 0)
+            disp = 0;
+        if (disp >= jli.getModel().getSize())
+            disp = jli.getModel().getSize() - 1;
+        jli.setSelectedIndex(disp);
+        setA(toGlobal(disp));
         changing = false;
     }
 
@@ -864,7 +1008,10 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         atkn.setEnabled(editable && ind < ce.atks.length);
         atkn.setText(adm.str);
         aet.setData(adm, getAtk(), getLvAtk());
-        rem.setEnabled(editable && (ce.atks.length > 1 || ind >= ce.atks.length));
+        soundChanging = true;
+        jcbh.setSelectedItem(adm.sound == null ? null : Identifier.get(adm.sound));
+        soundChanging = false;
+        rem.setEnabled(editable && (ce.getAtkIndexes(curSet).length > 1 || ind >= ce.atks.length));
     }
 
 }

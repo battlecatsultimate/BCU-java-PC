@@ -59,6 +59,9 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 	private final JBTN addl = new JBTN(0, "addl");
 	private final JBTN reml = new JBTN(0, "reml");
 	private final JBTN advs = new JBTN(0, "advs");
+	private final JBTN adda = new JBTN(0, "addatk");
+	private AnimCE curAnim = null; // animation which is currently opened, no matter which animation type is selected
+	private final JBTN rema = new JBTN(0, "rematk");
 	private final JBTN sort = new JBTN(0, "sort");
 	private final JBTN camres = new JBTN(0, "rescam");
 	private final JBTN zomres = new JBTN(0, "reszom");
@@ -129,7 +132,7 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 			});
 		int ind = jlt.getSelectedIndex();
 		AnimCE ac = maet.anim;
-		if (ind < 0 || ac == null)
+		if (ind < 0 || ac == null || ind >= ac.types.length)
 			return;
 		float time = ab.getEntity() == null ? 0 : ab.getEntity().ind();
 		ab.setEntity(ac.getEAnim(ac.types[ind]));
@@ -280,7 +283,9 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 		set(jspma, x, y, 500, 650, 900, 650);
 		set(jspmp, x, y, 1400, 650, 900, 650);
 		set(jspu, x, y, 0, 50, 300, 400);
-		set(jspt, x, y, 0, 450, 300, 300);
+		set(jspt, x, y, 0, 450, 300, 250);
+		set(adda, x, y, 0, 700, 150, 50);
+		set(rema, x, y, 150, 700, 150, 50);
 		set(jspm, x, y, 0, 750, 300, 550);
 		set((Canvas) ab, x, y, 300, 50, 700, 500);
 		set(jspp, x, y, 1000, 50, 300, 500);
@@ -560,6 +565,25 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 
 		sort.setLnr(x -> Arrays.sort(maet.ma.parts));
 
+		adda.setLnr(x -> {
+			AnimCE ac = curAnim;
+
+			if (ac == null || !ac.addAtkAnim())
+				return;
+
+			setA(ac);
+			jlt.setSelectedIndex(ac.types.length - 1);
+		});
+
+		rema.setLnr(x -> {
+			AnimCE ac = curAnim;
+
+			if (ac == null || !ac.removeAtkAnim(jlt.getSelectedIndex()))
+				return;
+
+			setA(ac);
+		});
+
 	}
 
 	private void eupdate() {
@@ -606,6 +630,8 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 		add(tmul);
 		add(advs);
 		add(sort);
+		add(adda);
+		add(rema);
 		agt.renewNodes();
 		jta.setCellRenderer(new AnimTreeRenderer());
 		SwingUtilities.invokeLater(() -> jta.setUI(new TreeNodeExpander(jta)));
@@ -621,6 +647,8 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 		jtl.setEnabled(false);
 		advs.setEnabled(false);
 		sort.setEnabled(false);
+		adda.setEnabled(false);
+		rema.setEnabled(false);
 		jtl.setPaintTicks(true);
 		jtl.setPaintLabels(true);
 		addListeners();
@@ -631,6 +659,7 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 
 	private void setA(AnimCE dan) {
 		change(dan, anim -> {
+			curAnim = anim;
 			aep.setAnim(anim);
 			if (anim == null) {
 				jlt.setListData(new String[0]);
@@ -667,6 +696,8 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 			tmul.setEditable(anim != null);
 			advs.setEnabled(anim != null);
 			sort.setEnabled(anim != null);
+			adda.setEnabled(curAnim != null && curAnim.types.length >= AnimU.TYPE7.length && curAnim.getExtraAtkCount() < AnimU.MAX_EXTRA_ATK);
+			rema.setEnabled(ac != null && ind >= AnimU.TYPE7.length);
 			jtl.setEnabled(anim != null);
 			if (ac == null || ind == -1) {
 				maet.setAnim(null, null);

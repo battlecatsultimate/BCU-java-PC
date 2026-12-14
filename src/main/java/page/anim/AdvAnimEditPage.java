@@ -56,6 +56,8 @@ public class AdvAnimEditPage extends Page implements TreeCont {
 	private final JBTN revt = new JBTN(0, "revt");
 	private final JBTN conn = new JBTN(0, "newscale");
 	private final JBTN cono = new JBTN(0, "oldscale");
+	private final JBTN shift = new JBTN(0, "shiftparts");
+	private final JTF tshift = new JTF();
 	private final JL lkip = new JL();
 	private final JL inft = new JL();
 	private final JL inff = new JL();
@@ -200,6 +202,9 @@ public class AdvAnimEditPage extends Page implements TreeCont {
 		set(clea, x, y, 1300, 150, 200, 50);
 		set(time, x, y, 1300, 200, 200, 50);
 		set(revt, x, y, 1300, 250, 200, 50);
+		set(shift, x, y, 1300, 400, 200, 50);
+		shift.setToolTipText(MainLocale.getLoc(MainLocale.PAGE, "shiftpartstip"));
+		set(tshift, x, y, 1550, 400, 200, 50);
 
 		set(lkip, x, y, 1500, 50, 200, 50);
 		set(keep, x, y, 1500, 100, 200, 50);
@@ -248,6 +253,41 @@ public class AdvAnimEditPage extends Page implements TreeCont {
 	}
 
 	private void addListeners$4() {
+
+		shift.setLnr(x -> {
+			if (changing)
+				return;
+			changing = true;
+			int[] amts = CommonStatic.parseIntsN(tshift.getText());
+			int shiftamt = amts.length == 0 ? 0 : amts[0];
+			tshift.setText("");
+
+			for (Part p : maet.getSelected()) {
+				// when shifting forward, the keyframe at frame 0 stays and a copy is shifted instead.
+				if (shiftamt > 0 && p.n > 0 && p.moves[0][0] == 0) {
+					int[][] moves = new int[p.n + 1][];
+
+					moves[0] = p.moves[0].clone();
+					System.arraycopy(p.moves, 0, moves, 1, p.n);
+
+					p.moves = moves;
+					p.n++;
+
+					for (int i = 1; i < p.n; i++)
+						p.moves[i][0] += shiftamt;
+				} else {
+					for (int[] line : p.moves) {
+						line[0] += shiftamt;
+					}
+				}
+				// no clue what this is for but it stops this from working
+				// p.off += shiftamt;
+				p.validate();
+			}
+			maet.ma.validate();
+			maet.anim.unSave("maanim shift parts");
+			changing = false;
+		});
 
 		tmul.setLnr(x -> {
 			if (changing)
@@ -666,6 +706,8 @@ public class AdvAnimEditPage extends Page implements TreeCont {
 		add(revt);
 		add(conn);
 		add(cono);
+		add(shift);
+		add(tshift);
 		setA();
 
 		addListeners$0();
