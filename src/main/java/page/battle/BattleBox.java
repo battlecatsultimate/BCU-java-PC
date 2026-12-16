@@ -4,6 +4,7 @@ import common.CommonStatic;
 import common.CommonStatic.BCAuxAssets;
 import common.CommonStatic.BattleConst;
 import common.battle.BattleField;
+import common.battle.CameraMove;
 import common.battle.FeverMode;
 import common.battle.InfoText;
 import common.battle.StageBasis;
@@ -148,9 +149,12 @@ public interface BattleBox {
 
 			regulate();
 
+			if (applyCamera(w, h))
+				regulate();
+
 			ImgCore.set(g);
 			P rect = setP(box.getWidth(), box.getHeight());
-			sb.bg.draw(g, rect, sb.pos, midh, bf.sb.siz, (int) Math.ceil(groundHeight + (CommonStatic.getConfig().twoRow ? (h * 0.75 / 10.0) : 0) - sb.shakeOffset));
+			sb.bg.draw(g, rect, sb.pos, midh, bf.sb.siz, (int) Math.ceil(groundHeight + (CommonStatic.getConfig().twoRow ? (h * 0.75 / 10.0) : 0) - sb.shakeOffset - getCameraOffset()));
 
 			float midY = groundHeight / minSiz;
 			float y = maxH * bf.sb.siz - midh;
@@ -235,7 +239,135 @@ public interface BattleBox {
 			if(CommonStatic.getConfig().twoRow)
 				midh = (int) (midh - h * 0.75f / 10f);
 
-			midh = (int) (midh + sb.shakeOffset);
+			midh = (int) (midh + sb.shakeOffset + getCameraOffset());
+		}
+
+		// state of the camera movement caused by abilities
+		private CameraMove camMove = null;
+		private boolean camControl = false, camFree = false, camHasHome = false;
+		// center of the view (independent of the zoom), zoom and vertical offset
+		private float camC, camS, camY, homeC, homeS;
+		private int camTick = 0;
+
+		private float getCameraOffset() {
+			return -camY * ratio * bf.sb.siz;
+		}
+
+		/**
+		 * moves the camera according to {@link StageBasis#camera}
+		 * @return true if the camera got changed
+		 */
+		private boolean applyCamera(int w, int h) {
+			int steps = Math.max(0, Math.min(30, sb.cameraTick - camTick));
+			camTick = sb.cameraTick;
+
+			CameraMove m = sb.camera;
+
+			if (m != camMove) {
+				camMove = m;
+
+				if (m != null && !m.done()) {
+					if (!camControl || camFree) {
+						camS = bf.sb.siz;
+						camC = (w / 2f - sb.pos) / camS;
+					}
+
+					if (!m.goBack)
+						camHasHome = false;
+					else if (!camHasHome) {
+						homeC = camC;
+						homeS = camS;
+						camHasHome = true;
+					}
+
+					camControl = true;
+					camFree = false;
+				}
+			}
+
+			if (!camControl)
+				return false;
+
+			if (m == null) {
+				camControl = false;
+				camHasHome = false;
+				camY = 0;
+				return true;
+			}
+
+			boolean active = !m.done();
+			// horizontal position and zoom are only controlled while moving or returning
+			boolean move = !camFree && (active || camHasHome);
+
+			float tc = camC, ts = camS, ty = 0;
+
+			if (move) {
+				if (active) {
+					if (m.zoom > 0)
+						ts = minSiz + (maxSiz - minSiz) * (m.zoom - 1) / 99f;
+
+					if (m.target != null)
+						tc = m.target.pos * ratio + off;
+					else if (m.parent == CameraMove.UNIT_BASE)
+						tc = maxW;
+					else
+						tc = 0;
+
+					// bases are the edges of the field, so they are clamped before the offset is added
+					tc = clampCenter(tc, ts, w) + m.x * ratio;
+					ty = m.y;
+				} else {
+					ts = homeS;
+					tc = homeC;
+				}
+
+				ts = Math.max(minSiz, Math.min(maxSiz, ts));
+				tc = clampCenter(tc, ts, w);
+			}
+
+			float k = 1f - (float) Math.pow(1f - m.speed / 100f, steps);
+
+			camC += (tc - camC) * k;
+			camS += (ts - camS) * k;
+			camY += (ty - camY) * k;
+
+			boolean arrived = Math.abs(tc - camC) * camS < 1f && Math.abs(ts - camS) < 0.002f && Math.abs(ty - camY) < 1f;
+
+			if (move) {
+				bf.sb.siz = arrived ? ts : camS;
+				sb.pos = Math.round(w / 2f - (arrived ? tc : camC) * bf.sb.siz);
+			}
+
+			if (!active && arrived) {
+				camControl = false;
+				camHasHome = false;
+				camY = 0;
+			}
+
+			return true;
+		}
+
+		private float clampCenter(float center, float siz, int w) {
+			float half = w / 2f / siz;
+
+			return Math.max(half, Math.min(maxW - half, center));
+		}
+
+		/**
+		 * called when the player tries to move the camera
+		 * @return false if the camera is locked
+		 */
+		private boolean takeCamera() {
+			if (!camControl)
+				return true;
+
+			if (!camFree && camMove != null && camMove.lock)
+				return false;
+
+			camFree = true;
+			camHasHome = false;
+
+			return true;
 		}
 
 		public void reset() {
@@ -1075,8 +1207,8 @@ public interface BattleBox {
 		}
 		private final HashMap<String, FakeImage> infoImgs = new HashMap<>();
 
-		private FakeImage getInfoImage(String full, int visible) {
-			String key = visible + ":" + full;
+		private FakeImage getInfoImage(String full, int visible, int color) {
+			String key = color + ":" + visible + ":" + full;
 
 			if (infoImgs.containsKey(key))
 				return infoImgs.get(key);
@@ -1084,7 +1216,7 @@ public interface BattleBox {
 			if (infoImgs.size() > 256)
 				infoImgs.clear();
 
-			FakeImage img = snam.generateInfoImage(full.substring(0, visible), full);
+			FakeImage img = snam.generateInfoImage(full.substring(0, visible), full, color);
 
 			infoImgs.put(key, img);
 
@@ -1116,8 +1248,8 @@ public interface BattleBox {
 				if (visible <= 0 || alpha <= 0f)
 					continue;
 
-				FakeImage fullImg = getInfoImage(full, full.length());
-				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible);
+				FakeImage fullImg = getInfoImage(full, full.length(), t.color);
+				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible, t.color);
 
 				if (fullImg == null || img == null)
 					continue;
@@ -1333,7 +1465,8 @@ public interface BattleBox {
 		protected synchronized void drag(Point p, int button) {
 			if (mouse != null) {
 				P temp = new PP(p);
-				adjust((int) (temp.x - mouse.x), 0);
+				if (takeCamera())
+					adjust((int) (temp.x - mouse.x), 0);
 				mouse.setTo(temp);
 				reset();
 			}
@@ -1350,6 +1483,9 @@ public interface BattleBox {
 		}
 
 		private synchronized void wheeled(Point p, int ind) {
+			if (!takeCamera())
+				return;
+
 			int w = box.getWidth();
 			int h = box.getHeight();
 			float psiz = bf.sb.siz * (float) Math.pow(exp, ind);
@@ -1402,13 +1538,15 @@ public interface BattleBox {
 		}
 
 		private BufferedImage generateBufferedImage(String message) {
-			return generateBufferedImage(message, message);
+			return generateBufferedImage(message, message, new Color(255, 245, 0), new Color(236, 156, 0));
 		}
 
 		/**
 		 * @param sizeRef text that decides the height of the image, so a part of a text has the same height as the full text
+		 * @param top     color of the upper part of the letters
+		 * @param bottom  color of the lower part of the letters
 		 */
-		private BufferedImage generateBufferedImage(String message, String sizeRef) {
+		private BufferedImage generateBufferedImage(String message, String sizeRef, Color top, Color bottom) {
 			if(valid(message)) {
 				AffineTransform affine = new AffineTransform();
 
@@ -1468,7 +1606,7 @@ public interface BattleBox {
 
 					Path2D path = generatePath2D(offset, outline.getPathIterator(affine));
 
-					g.setGradient(0, 0, 0, (int) offset[1], new Color(255, 245, 0), new Color(236, 156, 0));
+					g.setGradient(0, 0, 0, (int) offset[1], top, bottom);
 					g.fillPath2D(path);
 
 					pad += generateLetterWidth(str, frc) + 4;
@@ -1521,13 +1659,15 @@ public interface BattleBox {
 		 * generates the image of a text
 		 * @param message the text to draw, has to be sanitized
 		 * @param full    the text which decides the height of the image, for typewriter text it is the whole text
+		 * @param color   fill color of the letters as 0xRRGGBB
 		 */
-		public FakeImage generateInfoImage(String message, String full) {
+		public FakeImage generateInfoImage(String message, String full, int color) {
 			if (font == null || message.isEmpty())
 				return null;
 
 			try {
-				BufferedImage img = generateBufferedImage(message, full);
+				Color fill = new Color(color);
+				BufferedImage img = generateBufferedImage(message, full, fill, fill);
 
 				return img == null ? null : MainBCU.builder.build(img);
 			} catch (Exception e) {
