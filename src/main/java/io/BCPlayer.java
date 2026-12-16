@@ -98,7 +98,22 @@ public class BCPlayer implements LineListener {
 	}
 
 	protected void setVolume(int vol) {
-		master.setValue(getVol(vol));
+		// volume 0 would be minus infinity which isn't a valid value
+		master.setValue(Math.max(master.getMinimum(), getVol(vol)));
+	}
+
+	/**
+	 * plays the sound from the beginning, unless it is still playing.
+	 * doesn't rely on the playing flag, which would stay stuck if a stop event is ever missed
+	 */
+	protected void restart() {
+		if (c == null || c.isRunning())
+			return;
+
+		c.setFramePosition(0);
+		playing = true;
+		c.start();
+
 	}
 
 	protected void start() {

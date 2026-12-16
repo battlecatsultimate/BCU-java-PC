@@ -30,6 +30,9 @@ public class BCMusic extends Data {
 	private static BCPlayer[] hit1;
 	private static BCPlayer[] baseHit;
 	private static BCPlayer[] UI;
+	// sound ids of the UI players, in the order of INVALID, CANNON_CHARGE, TOUCH
+	private static final int[] UI_SOUNDS = { SE_SPEND_FAIL, SE_CANNON_CHARGE, 10 };
+	private static final boolean[] uiFailed = new boolean[UI_SOUNDS.length];
 
 	private static boolean h, h1, bh;
 
@@ -102,6 +105,9 @@ public class BCMusic extends Data {
 
 			UI = null;
 		}
+
+		for (int i = 0; i < uiFailed.length; i++)
+			uiFailed[i] = false;
 
 		if (End != null) {
 			End.release();
@@ -187,25 +193,12 @@ public class BCMusic extends Data {
 			}
 		}
 
-		if(UI == null) {
-			UI = new BCPlayer[3];
-
-			try {
-				UI[0] = new BCPlayer(openFile(UserProfile.getBCData().musics.get(15)), 15);
-				UI[1] = new BCPlayer(openFile(UserProfile.getBCData().musics.get(28)), 28);
-				UI[2] = new BCPlayer(openFile(UserProfile.getBCData().musics.get(10)), 10);
-
-				UI[0].setVolume(VOL_UI);
-				UI[1].setVolume(VOL_UI);
-				UI[2].setVolume(VOL_UI);
-			} catch (Exception e) {
-				e.printStackTrace();
-			}
-		}
-
 		for (int i = 0; i < TOT; i++)
 			if (secall[i] && allow)
 				try {
+					if (playUISound(i))
+						continue;
+
 					if (CACHE[i] == null)
 						loadSound(i, UserProfile.getBCData().musics.get(i), false, 0);
 					else
@@ -294,7 +287,8 @@ public class BCMusic extends Data {
 
 		if(UI != null) {
 			for (BCPlayer bcPlayer : UI) {
-				bcPlayer.setVolume(vol);
+				if (bcPlayer != null)
+					bcPlayer.setVolume(vol);
 			}
 		}
 	}
@@ -311,6 +305,9 @@ public class BCMusic extends Data {
 	}
 
 	private static void loadSound(int ind, byte[] bytes) throws Exception {
+		if (ind == SE_SPEND_SUC || ind == SE_SPEND_REF)
+			playUI(TOUCH);
+
         ArrayDeque<BCPlayer> clips = sounds.computeIfAbsent(ind, k -> new ArrayDeque<>());
 
         BCPlayer player = clips.poll();
@@ -320,18 +317,8 @@ public class BCMusic extends Data {
 			player.start();
 		} else {
 			switch (ind) {
-				case SE_SPEND_FAIL:
-					if(UI != null && !UI[INVALID].isPlaying()) {
-						if(!UI[TOUCH].isPlaying())
-							UI[TOUCH].start();
-						UI[INVALID].start();
-					}
-					break;
 				case SE_SPEND_SUC:
 				case SE_SPEND_REF:
-					if(!UI[TOUCH].isPlaying())
-						UI[TOUCH].start();
-
 					loadSound(ind, openFile(bytes), VOL_UI);
 					break;
 				case SE_HIT_0:
@@ -376,14 +363,69 @@ public class BCMusic extends Data {
 						bh = !bh;
 					}
 					break;
-				case 28:
-					if(UI != null && !UI[CANNON_CHARGE].isPlaying()) {
-						UI[CANNON_CHARGE].start();
-					}
-					break;
 				default:
 					loadSound(ind, openFile(bytes));
 			}
+		}
+	}
+
+	/**
+	 * gets a UI player, it is loaded the first time it is needed and every player loads on its own,
+	 * so a sound which can't be loaded doesn't break the other ones
+	 * @return the player or null if the sound is muted or couldn't be loaded
+	 */
+	private static BCPlayer getUI(int index) {
+		if (VOL_UI == 0)
+			return null;
+
+		if (UI == null)
+			UI = new BCPlayer[UI_SOUNDS.length];
+
+		if (UI[index] == null && !uiFailed[index]) {
+			int ind = UI_SOUNDS[index];
+			BCPlayer player = null;
+
+			try {
+				player = new BCPlayer(CACHE[ind] != null ? openFile(CACHE[ind]) : openFile(UserProfile.getBCData().musics.get(ind)), ind);
+				player.setVolume(VOL_UI);
+
+				UI[index] = player;
+			} catch (Exception e) {
+				uiFailed[index] = true;
+
+				if (player != null)
+					player.release();
+
+				System.out.println("Failed to load UI sound " + trio(ind) + ".ogg");
+				e.printStackTrace();
+			}
+		}
+
+		return UI[index];
+	}
+
+	private static void playUI(int index) {
+		BCPlayer player = getUI(index);
+
+		if (player != null)
+			player.restart();
+	}
+
+	/**
+	 * Plays the sounds that have their own UI player
+	 * @return true if the sound was played by an UI player
+	 */
+	private static boolean playUISound(int ind) {
+		switch (ind) {
+			case SE_SPEND_FAIL:
+				playUI(TOUCH);
+				playUI(INVALID);
+				return true;
+			case SE_CANNON_CHARGE:
+				playUI(CANNON_CHARGE);
+				return true;
+			default:
+				return false;
 		}
 	}
 
@@ -432,7 +474,32 @@ public class BCMusic extends Data {
 		}
 	}
 
+	/**
+	 * Opens the sound with {@link OggDecoder}. The Java Sound decoder is only used if that fails,
+	 * because it returns nothing for short sounds like 010.ogg and 015.ogg
+	 */
 	private static Clip openFile(byte[] data) throws Exception {
+		try {
+			OggDecoder.Result res = OggDecoder.decode(new ByteArrayInputStream(data));
+
+			if (res.pcm.length > 0) {
+				AudioFormat format = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, res.rate, 16, res.channels, res.channels * 2, res.rate, false);
+				AudioInputStream stream = new AudioInputStream(new ByteArrayInputStream(res.pcm), format, res.pcm.length / format.getFrameSize());
+				Clip line = (Clip) AudioSystem.getLine(new DataLine.Info(Clip.class, format));
+
+				line.open(stream);
+				stream.close();
+
+				return line;
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+
+		return openFileSpi(data);
+	}
+
+	private static Clip openFileSpi(byte[] data) throws Exception {
 		ByteArrayInputStream is = new ByteArrayInputStream(data);
 		AudioInputStream raw = AudioSystem.getAudioInputStream(is);
 		AudioFormat rf = raw.getFormat();
@@ -449,17 +516,6 @@ public class BCMusic extends Data {
 	}
 
 	private static Clip openFile(Music file) throws Exception {
-		AudioInputStream raw = AudioSystem.getAudioInputStream(file.data.getStream());
-		AudioFormat rf = raw.getFormat();
-		int ch = rf.getChannels();
-		float rate = rf.getSampleRate();
-		AudioFormat format = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, rate, 16, ch, ch * 2, rate, false);
-		AudioInputStream stream = AudioSystem.getAudioInputStream(format, raw);
-		DataLine.Info info = new DataLine.Info(Clip.class, format);
-		Clip line = (Clip) AudioSystem.getLine(info);
-		line.open(stream);
-		raw.close();
-		stream.close();
-		return line;
+		return openFile(file.data.getBytes());
 	}
 }

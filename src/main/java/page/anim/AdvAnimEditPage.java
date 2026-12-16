@@ -46,16 +46,28 @@ public class AdvAnimEditPage extends Page implements TreeCont {
 	private final JBTN remp = new JBTN(0, "rem");
 	private final JBTN addl = new JBTN(0, "addl");
 	private final JBTN reml = new JBTN(0, "reml");
+	// same: selects every part that has the same modification type, loop and keyframes as the part currently being edited (the model part it belongs to is ignored)
 	private final JBTN same = new JBTN(0, "same");
+	// clean: for the selected parts that play once and have no offset, detects keyframes that just repeat the same cycle,
+	// shrinks them to a single cycle and makes the part loop forever instead. Parts that do not repeat are left unchanged
 	private final JBTN clea = new JBTN(0, "clean");
+	// sort: sorts the parts in the table by the model part they belong to
 	private final JBTN sort = new JBTN(0, "sort");
-	private final JBTN keep = new JBTN(0, "keep");// TODO
-	private final JBTN appl = new JBTN(0, "apply");// TODO
-	private final JBTN show = new JBTN(0, "showa");// TODO
-	private final JBTN time = new JBTN(0, "time");// TODO
+	// keep: remembers the currently selected parts (used together with apply and show)
+	private final JBTN keep = new JBTN(0, "keep");
+	// apply: copies the keyframes and settings of the part currently being edited onto every kept part
+	private final JBTN appl = new JBTN(0, "apply");
+	// show: selects the kept parts again in the part table
+	private final JBTN show = new JBTN(0, "showa");
+	// time: debug tool, prints to the console which frames have a keyframe (X) or not (-) for the selected parts; does nothing if a selected part has an offset
+	private final JBTN time = new JBTN(0, "time");
+	// revt: mirrors the whole animation horizontally by flipping the root X scale and inverting the rotation of every part. Press again to undo
 	private final JBTN revt = new JBTN(0, "revt");
+	// newscale: converts every "53 mult scale" modification in this animation to "8 scale"
 	private final JBTN conn = new JBTN(0, "newscale");
+	// oldscale: converts every "8 scale" modification in this animation to "53 mult scale" (the opposite of newscale)
 	private final JBTN cono = new JBTN(0, "oldscale");
+	// shiftparts: moves all keyframes of the selected parts by the number of frames typed in the box next to it (negative = earlier)
 	private final JBTN shift = new JBTN(0, "shiftparts");
 	private final JTF tshift = new JTF();
 	private final JL lkip = new JL();

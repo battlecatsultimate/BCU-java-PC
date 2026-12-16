@@ -16,7 +16,6 @@ import common.util.anim.AnimCE;
 import common.util.anim.AnimU;
 import common.util.anim.AnimU.UType;
 import common.util.lang.Editors;
-import common.util.lang.MultiLangCont;
 import common.util.pack.Background;
 import common.util.pack.Soul;
 import common.util.stage.Music;
@@ -299,13 +298,10 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
                 label.setText(Page.get(MainLocale.PAGE, "default"));
             } else if (music.getID() != null) {
                 String text = Data.trio(music.getID().id) + ".ogg";
+                String name = music.getName();
 
-                if (Identifier.DEF.equals(music.getID().pack)) {
-                    String name = MultiLangCont.getStatic().MUSNAME.getCont(music.getID().id);
-
-                    if (name != null && !name.isEmpty())
-                        text += " - " + name;
-                }
+                if (!name.isEmpty())
+                    text += " - " + name;
 
                 label.setText(text);
             }

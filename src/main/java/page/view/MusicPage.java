@@ -18,7 +18,6 @@ import java.util.Collection;
 import java.util.List;
 
 import common.util.Data;
-import common.util.lang.MultiLangCont;
 
 public class MusicPage extends Page implements SupPage<Music> {
 
@@ -125,12 +124,10 @@ public class MusicPage extends Page implements SupPage<Music> {
 					list, music, index, isSelected, cellHasFocus
 			);
 
-			if (music != null && music.id != null &&
-					Identifier.DEF.equals(music.id.pack)) {
+			if (music != null && music.id != null) {
+				String name = music.getName();
 
-				String name = MultiLangCont.getStatic().MUSNAME.getCont(music.id.id);
-
-				if (name != null && !name.isEmpty())
+				if (!name.isEmpty())
 					label.setText(music + " - " + name);
 			}
 

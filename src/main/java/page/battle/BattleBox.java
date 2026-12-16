@@ -5,6 +5,7 @@ import common.CommonStatic.BCAuxAssets;
 import common.CommonStatic.BattleConst;
 import common.battle.BattleField;
 import common.battle.FeverMode;
+import common.battle.InfoText;
 import common.battle.StageBasis;
 import common.battle.attack.ContAb;
 import common.battle.attack.ContWaveAb;
@@ -41,6 +42,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -184,6 +186,7 @@ public interface BattleBox {
 
 			drawBtm(g);
 			drawTop(g);
+			drawInfoTexts(g);
 		}
 
 		public float getX(float x) {
@@ -409,7 +412,7 @@ public interface BattleBox {
 					int pri = sb.elu.price[i][j];
 					if (sb.elu.priceDownOrb[i][j] > 0 && sb.elu.tick[i][j] == 1)
 						pri -= pri * sb.elu.priceDownOrb[i][j] / 100;
-					boolean canPlay = pri != -1 && sb.maxCatSpawns != 0 && (sb.maxRarityNum[f.unit.rarity] == -1 || sb.entityCountRar(f.unit.rarity) < sb.maxRarityNum[f.unit.rarity] - f.du.getWill());
+					boolean canPlay = pri != -1 && sb.maxCatSpawns != 0 && (sb.maxRarityNum[f.unit.rarity] == -1 || sb.entityCountRar(f.unit.rarity) < sb.maxRarityNum[f.unit.rarity] - f.du.getWill()) && !sb.isCatLimitReached(i, j);
 
 					if (!canPlay)
 						g.colRect(x, y, iw, ih, 255, 0, 0, 100);
@@ -583,7 +586,7 @@ public interface BattleBox {
 
 				int pri = sb.elu.price[index][i];
 
-				if (pri == -1)
+				if (pri == -1 || (!isBehind && sb.isCatLimitReached(index, i)))
 					g.colRect(x, y, iw, ih, 255, 0, 0, 100);
 
 				if (sb.elu.priceDownOrb[index][i] > 0 && sb.elu.tick[index][i] == 1)
@@ -1070,6 +1073,79 @@ public interface BattleBox {
 
 			drawFeverHud(g, sb.fever, w, box.getHeight(), sb.time);
 		}
+		private final HashMap<String, FakeImage> infoImgs = new HashMap<>();
+
+		private FakeImage getInfoImage(String full, int visible) {
+			String key = visible + ":" + full;
+
+			if (infoImgs.containsKey(key))
+				return infoImgs.get(key);
+
+			if (infoImgs.size() > 256)
+				infoImgs.clear();
+
+			FakeImage img = snam.generateInfoImage(full.substring(0, visible), full);
+
+			infoImgs.put(key, img);
+
+			return img;
+		}
+
+		/**
+		 * draws the texts of {@link StageBasis#infoTexts}
+		 */
+		private void drawInfoTexts(FakeGraphics g) {
+			float base = snam.getInfoScale();
+
+			if (base <= 0f || sb.infoTexts.isEmpty())
+				return;
+
+			int w = box.getWidth();
+			int h = box.getHeight();
+			float refScale = h / 720f;
+
+			for (InfoText t : sb.infoTexts) {
+				String full = snam.sanitize(t.text);
+
+				if (full.isEmpty())
+					continue;
+
+				int visible = t.getVisibleChars(full.length());
+				float alpha = t.getAlpha();
+
+				if (visible <= 0 || alpha <= 0f)
+					continue;
+
+				FakeImage fullImg = getInfoImage(full, full.length());
+				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible);
+
+				if (fullImg == null || img == null)
+					continue;
+
+				float s = base * refScale * t.size;
+
+				float bx = w / 2f;
+				float by = h / 2f;
+
+				if (t.parent != null) {
+					bx = getX(t.parent.pos);
+					by = midh - (road_h - t.parent.currentLayer * DEP) * bf.sb.siz;
+				}
+
+				// the full text decides the position, so typewriter text does not move while it is written
+				float left = bx + t.x * refScale - fullImg.getWidth() * s / 2f;
+				float top = by + t.y * refScale - fullImg.getHeight() * s / 2f;
+
+				if (alpha < 1f)
+					g.setComposite(FakeGraphics.TRANS, (int) (alpha * 255), 0);
+
+				g.drawImage(img, left, top, img.getWidth() * s, img.getHeight() * s);
+
+				if (alpha < 1f)
+					g.setComposite(FakeGraphics.DEF, 0, 0);
+			}
+		}
+
 		// fever HUD rendering
 		private static final float FEVER_SCREEN_H = 640f;
 		private static final float FEVER_POINTS_W = 268f, FEVER_POINTS_H = 42f, FEVER_POINTS_Y = 13.5f;
@@ -1326,13 +1402,20 @@ public interface BattleBox {
 		}
 
 		private BufferedImage generateBufferedImage(String message) {
+			return generateBufferedImage(message, message);
+		}
+
+		/**
+		 * @param sizeRef text that decides the height of the image, so a part of a text has the same height as the full text
+		 */
+		private BufferedImage generateBufferedImage(String message, String sizeRef) {
 			if(valid(message)) {
 				AffineTransform affine = new AffineTransform();
 
 				FontRenderContext frc = new FontRenderContext(affine, true, false);
 
 				float w = generateWidth(message, frc);
-				float[] h = generateHeight(message, frc, affine);
+				float[] h = generateHeight(sizeRef, frc, affine);
 
 				BufferedImage img = new BufferedImage((int) (w + strokeWidth * 2 + xGap * 2), (int) (h[0] + h[1] + strokeWidth * 2 + yGap * 2), BufferedImage.TYPE_INT_ARGB_PRE);
 				FG2D g = new FG2D(img.getGraphics());
@@ -1394,6 +1477,62 @@ public interface BattleBox {
 				return img;
 			} else {
 				System.out.println(message + " contains invalid characters: " + getInvalids(message));
+				return null;
+			}
+		}
+
+		private static float infoScale = -1f;
+
+		//@return the text without the characters which the font can't display
+		public String sanitize(String message) {
+			if (font == null)
+				return "";
+
+			StringBuilder res = new StringBuilder();
+
+			for (int i = 0; i < message.length(); i++) {
+				char c = message.charAt(i);
+
+				if (c == ' ' || font.canDisplay(c))
+					res.append(c);
+			}
+
+			return res.toString();
+		}
+
+
+		//@return scale which makes the letters of generateInfoImage
+
+		public float getInfoScale() {
+			if (font == null)
+				return 0f;
+
+			if (infoScale < 0f) {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				float cap = (float) font.createGlyphVector(frc, "H").getVisualBounds().getHeight();
+
+				infoScale = 42f * 1.125f / (cap + strokeWidth * 2 + yGap * 2);
+			}
+
+			return infoScale;
+		}
+
+		/**
+		 * generates the image of a text
+		 * @param message the text to draw, has to be sanitized
+		 * @param full    the text which decides the height of the image, for typewriter text it is the whole text
+		 */
+		public FakeImage generateInfoImage(String message, String full) {
+			if (font == null || message.isEmpty())
+				return null;
+
+			try {
+				BufferedImage img = generateBufferedImage(message, full);
+
+				return img == null ? null : MainBCU.builder.build(img);
+			} catch (Exception e) {
+				e.printStackTrace();
+
 				return null;
 			}
 		}
