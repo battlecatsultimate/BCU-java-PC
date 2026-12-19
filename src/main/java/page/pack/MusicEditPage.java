@@ -60,25 +60,25 @@ public class MusicEditPage extends Page {
 		setBounds(0, 0, x, y);
 
 		set(back, x, y, 0, 0, 200, 50);
-		set(jspst, x, y, 50, 100, 300, 1000);
+		set(jspst, x, y, 50, 100, 850, 1000);
 
-		set(addm, x, y, 400, 100, 200, 50);
-		set(remm, x, y, 400, 150, 200, 50);
+		set(addm, x, y, 900, 100, 200, 50);
+		set(remm, x, y, 900, 150, 200, 50);
 
-		set(impt, x, y, 400, 250, 200, 50);
-		set(expt, x, y, 400, 300, 200, 50);
+		set(impt, x, y, 900, 250, 200, 50);
+		set(expt, x, y, 900, 300, 200, 50);
 
-		set(show, x, y, 400, 400, 200, 50);
-		set(relo, x, y, 400, 450, 200, 50);
+		set(show, x, y, 900, 400, 200, 50);
+		set(relo, x, y, 900, 450, 200, 50);
 
-		set(play, x, y, 700, 100, 200, 50);
-		set(stop, x, y, 700, 150, 200, 50);
+		set(play, x, y, 1200, 100, 200, 50);
+		set(stop, x, y, 1200, 150, 200, 50);
 
-		set(jlp, x, y, 700, 250, 200, 50);
-		set(jtp, x, y, 700, 300, 200, 50);
+		set(jlp, x, y, 1200, 250, 200, 50);
+		set(jtp, x, y, 1200, 300, 200, 50);
 
-		set(jln, x, y, 700, 400, 200, 50);
-		set(jtn, x, y, 700, 450, 200, 50);
+		set(jln, x, y, 1200, 400, 200, 50);
+		set(jtn, x, y, 1200, 450, 200, 50);
 	}
 
 	@Override

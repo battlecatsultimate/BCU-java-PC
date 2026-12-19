@@ -36,8 +36,10 @@ import utilpc.awt.FG2D;
 import java.awt.*;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
+import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -1207,8 +1209,8 @@ public interface BattleBox {
 		}
 		private final HashMap<String, FakeImage> infoImgs = new HashMap<>();
 
-		private FakeImage getInfoImage(String full, int visible, int color) {
-			String key = color + ":" + visible + ":" + full;
+		private FakeImage getInfoImage(String full, int visible, int color, boolean defaultFont) {
+			String key = defaultFont + ":" + color + ":" + visible + ":" + full;
 
 			if (infoImgs.containsKey(key))
 				return infoImgs.get(key);
@@ -1216,7 +1218,8 @@ public interface BattleBox {
 			if (infoImgs.size() > 256)
 				infoImgs.clear();
 
-			FakeImage img = snam.generateInfoImage(full.substring(0, visible), full, color);
+			String part = full.substring(0, visible);
+			FakeImage img = defaultFont ? snam.generateDefaultImage(part, full, color) : snam.generateInfoImage(part, full, color);
 
 			infoImgs.put(key, img);
 
@@ -1227,9 +1230,7 @@ public interface BattleBox {
 		 * draws the texts of {@link StageBasis#infoTexts}
 		 */
 		private void drawInfoTexts(FakeGraphics g) {
-			float base = snam.getInfoScale();
-
-			if (base <= 0f || sb.infoTexts.isEmpty())
+			if (sb.infoTexts.isEmpty())
 				return;
 
 			int w = box.getWidth();
@@ -1237,9 +1238,10 @@ public interface BattleBox {
 			float refScale = h / 720f;
 
 			for (InfoText t : sb.infoTexts) {
-				String full = snam.sanitize(t.text);
+				float base = t.defaultFont ? snam.getDefaultScale() : snam.getInfoScale();
+				String full = t.defaultFont ? t.text.replaceAll("\\p{Cntrl}", " ") : snam.sanitize(t.text);
 
-				if (full.isEmpty())
+				if (base <= 0f || full.trim().isEmpty())
 					continue;
 
 				int visible = t.getVisibleChars(full.length());
@@ -1248,8 +1250,12 @@ public interface BattleBox {
 				if (visible <= 0 || alpha <= 0f)
 					continue;
 
-				FakeImage fullImg = getInfoImage(full, full.length(), t.color);
-				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible, t.color);
+				// don't cut a symbol which takes two chars in half
+				if (visible < full.length() && Character.isHighSurrogate(full.charAt(visible - 1)))
+					visible++;
+
+				FakeImage fullImg = getInfoImage(full, full.length(), t.color, t.defaultFont);
+				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible, t.color, t.defaultFont);
 
 				if (fullImg == null || img == null)
 					continue;
@@ -1670,6 +1676,61 @@ public interface BattleBox {
 				BufferedImage img = generateBufferedImage(message, full, fill, fill);
 
 				return img == null ? null : MainBCU.builder.build(img);
+			} catch (Exception e) {
+				e.printStackTrace();
+
+				return null;
+			}
+		}
+
+		// logical font of java, which falls back to other system fonts for missing characters
+		private static final Font defaultFont = new Font(Font.DIALOG, Font.BOLD, 102);
+		private static float defaultScale = -1f;
+
+		//@return scale which makes the letters of generateDefaultImage as big as the ones of generateInfoImage
+		public float getDefaultScale() {
+			if (defaultScale < 0f) {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				float cap = (float) defaultFont.createGlyphVector(frc, "H").getVisualBounds().getHeight();
+
+				defaultScale = 42f * 1.125f / (cap + strokeWidth * 2 + yGap * 2);
+			}
+
+			return defaultScale;
+		}
+
+		/**
+		 * same as {@link #generateInfoImage}, but with the default font. The text is laid out as a whole, so
+		 * symbols made of two chars and scripts which join their letters are kept intact
+		 */
+		public FakeImage generateDefaultImage(String message, String full, int color) {
+			if (message.isEmpty())
+				return null;
+
+			try {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				Shape text = new TextLayout(message, defaultFont, frc).getOutline(null);
+				Rectangle2D bounds = text.getBounds2D();
+				Rectangle2D fullBounds = new TextLayout(full, defaultFont, frc).getOutline(null).getBounds2D();
+
+				int w = (int) Math.ceil(bounds.getWidth() + strokeWidth * 2 + xGap * 2);
+				int h = (int) Math.ceil(fullBounds.getHeight() + strokeWidth * 2 + yGap * 2);
+
+				BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
+				FG2D g = new FG2D(img.getGraphics());
+
+				g.setRenderingHint(3, 2);
+				g.enableAntialiasing();
+
+				AffineTransform move = AffineTransform.getTranslateInstance(strokeWidth + xGap - bounds.getX(), strokeWidth + yGap - fullBounds.getY());
+				Path2D path = new Path2D.Float(text, move);
+				Color fill = new Color(color);
+
+				g.drawFontOutline(path, strokeWidth * 2);
+				g.setGradient(0, 0, 0, h, fill, fill);
+				g.fillPath2D(path);
+
+				return MainBCU.builder.build(img);
 			} catch (Exception e) {
 				e.printStackTrace();
 
