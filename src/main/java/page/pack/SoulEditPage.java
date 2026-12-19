@@ -19,7 +19,6 @@ import javax.swing.*;
 import java.util.Vector;
 import java.util.stream.Collectors;
 
-import common.util.lang.MultiLangCont;
 
 public class SoulEditPage extends Page {
 
@@ -276,12 +275,10 @@ public class SoulEditPage extends Page {
 
             if (music == null) {
                 label.setText(Page.get(0, "none"));
-            } else if (music.id != null &&
-                    Identifier.DEF.equals(music.id.pack)) {
+            } else if (music.id != null) {
+                String name = music.getName();
 
-                String name = MultiLangCont.getStatic().MUSNAME.getCont(music.id.id);
-
-                if (name != null && !name.isEmpty())
+                if (!name.isEmpty())
                     label.setText(music + " - " + name);
             }
 

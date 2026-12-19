@@ -8,9 +8,12 @@ import page.JBTN;
 import page.Page;
 import page.SupPage;
 import page.info.StageFilterPage;
+import page.support.ExportAccess;
+import page.support.Exporter;
 import utilpc.UtilPC;
 
 import javax.swing.*;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Vector;
@@ -29,6 +32,7 @@ public class BGViewPage extends Page implements SupPage<Background> {
 	private final JBTN back = new JBTN(0, "back");
 	private final JCB preview = new JCB(MainLocale.PAGE, "previews");
 	private final JBTN find = new JBTN(0, "stage");
+	private final JBTN expt = new JBTN(0, "export");
 	private final JList<Background> jlst = new JList<>();
 	private final JScrollPane jspst = new JScrollPane(jlst);
 	private final JLabel jl = new OutlineText.Label("");
@@ -76,8 +80,9 @@ public class BGViewPage extends Page implements SupPage<Background> {
 		setBounds(0, 0, x, y);
 
 		set(back, x, y, 0, 0, 200, 50); //back button
-		set(preview, x, y, 500, 0, 350, 50);
+		set(preview, x, y, 0, 50, 350, 50); //preview toggle
 		set(find, x, y, 250, 00, 200, 50); //find stage button
+		set(expt, x, y, 500, 0, 200, 50); //export button
 		set(jspst, x, y, 50, 100, 525, 1100); //list
 		set(jl, x, y, 650, 100, 1600, 1100); // preview
 	}
@@ -114,6 +119,15 @@ public class BGViewPage extends Page implements SupPage<Background> {
 				return;
 
 			changePanel(new StageFilterPage(this, jlst.getSelectedValue().getStages()));
+		});
+
+		expt.addActionListener(x -> {
+			Background bg = jlst.getSelectedValue();
+
+			if (bg == null || bg.img == null || !ExportAccess.check(bg.getID().pack))
+				return;
+
+			new Exporter((BufferedImage) bg.img.getImg().bimg(), Exporter.EXP_IMG);
 		});
 	}
 
@@ -193,6 +207,7 @@ public class BGViewPage extends Page implements SupPage<Background> {
 		add(jspst);
 		add(jl);
 		add(find);
+		add(expt);
 		addListeners();
 
 	}

@@ -44,7 +44,7 @@ public class BCJSON {
 		} catch (Exception e) {
 			Opts.pop(e.getMessage(), "FATAL ERROR");
 			e.printStackTrace();
-			CommonStatic.def.save(false, true);
+			CommonStatic.def.save(false, false);
 		}
 
 		if (json != null) {

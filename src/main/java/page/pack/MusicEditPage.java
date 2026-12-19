@@ -43,6 +43,8 @@ public class MusicEditPage extends Page {
 	private final JBTN show = new JBTN(0, "show");
 	private final JL jlp = new JL(0, "loop");
 	private final JTF jtp = new JTF();
+	private final JL jln = new JL(0, "name");
+	private final JTF jtn = new JTF();
 
 	private final UserPack pack;
 	private Music sele;
@@ -58,22 +60,25 @@ public class MusicEditPage extends Page {
 		setBounds(0, 0, x, y);
 
 		set(back, x, y, 0, 0, 200, 50);
-		set(jspst, x, y, 50, 100, 300, 1000);
+		set(jspst, x, y, 50, 100, 850, 1000);
 
-		set(addm, x, y, 400, 100, 200, 50);
-		set(remm, x, y, 400, 150, 200, 50);
+		set(addm, x, y, 900, 100, 200, 50);
+		set(remm, x, y, 900, 150, 200, 50);
 
-		set(impt, x, y, 400, 250, 200, 50);
-		set(expt, x, y, 400, 300, 200, 50);
+		set(impt, x, y, 900, 250, 200, 50);
+		set(expt, x, y, 900, 300, 200, 50);
 
-		set(show, x, y, 400, 400, 200, 50);
-		set(relo, x, y, 400, 450, 200, 50);
+		set(show, x, y, 900, 400, 200, 50);
+		set(relo, x, y, 900, 450, 200, 50);
 
-		set(play, x, y, 700, 100, 200, 50);
-		set(stop, x, y, 700, 150, 200, 50);
+		set(play, x, y, 1200, 100, 200, 50);
+		set(stop, x, y, 1200, 150, 200, 50);
 
-		set(jlp, x, y, 700, 250, 200, 50);
-		set(jtp, x, y, 700, 300, 200, 50);
+		set(jlp, x, y, 1200, 250, 200, 50);
+		set(jtp, x, y, 1200, 300, 200, 50);
+
+		set(jln, x, y, 1200, 400, 200, 50);
+		set(jtn, x, y, 1200, 450, 200, 50);
 	}
 
 	@Override
@@ -204,6 +209,15 @@ public class MusicEditPage extends Page {
 				sele.loop = tim;
 			jtp.setText(convertTime(sele.loop));
 		});
+
+		jtn.setLnr(x -> {
+			if (sele == null)
+				return;
+
+			sele.names.put(jtn.getText().trim());
+			jtn.setText(sele.names.toString());
+			jlst.repaint();
+		});
 	}
 
 	private void ini() {
@@ -223,6 +237,24 @@ public class MusicEditPage extends Page {
 
 		add(jlp);
 		add(jtp);
+		add(jln);
+		add(jtn);
+
+		jlst.setCellRenderer((list, music, index, isSelected, cellHasFocus) -> {
+			JLabel label = (JLabel) new DefaultListCellRenderer().getListCellRendererComponent(
+					list, music, index, isSelected, cellHasFocus
+			);
+
+			if (music != null && music.id != null) {
+				String name = music.getName();
+
+				if (!name.isEmpty())
+					label.setText(music + " - " + name);
+			}
+
+			return label;
+		});
+
 		setList();
 		addListeners();
 	}
@@ -237,6 +269,8 @@ public class MusicEditPage extends Page {
 		jtp.setEnabled(exists);
 		jtp.setText(exists ? convertTime(sele.loop) : "-");
 		jtp.setToolTipText(getMusTime());
+		jtn.setEnabled(exists);
+		jtn.setText(exists ? sele.names.toString() : "");
 	}
 
 	private void setList() {

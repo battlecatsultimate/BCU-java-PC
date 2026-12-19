@@ -155,7 +155,7 @@ class AtkEditTable extends Page {
 						+ "+32 to attack ghost<br>"
 						+ "+64 to attack entities that can revive others<br>"
 						+ "+128 to attack enter animations</html>");
-		fdr.setToolTipText("direction, 1 means attack enemies, 0 means not an attack, -1 means assist allies");
+		fdr.setToolTipText("<html>direction, 1 means attack enemies<br>0 means not an attack<br>-1 means assist allies<br>2 means hit both allies and enemies<br>3 means only hit itself<br>4 means not an attack, plays sounds</html>");
 
 		fpre.setToolTipText(
 				"<html>use 0 for random attack attaching to previous one.<br>pre=0 for first attack will invalidate it</html>");
@@ -218,8 +218,8 @@ class AtkEditTable extends Page {
 			if (jtf == fdr) {
 				if (v < -1)
 					v = -1;
-				if (v > 1)
-					v = 1;
+				if (v > 4)
+					v = 4;
 				adm.dire = v;
 			}
 			if (jtf == fct) {

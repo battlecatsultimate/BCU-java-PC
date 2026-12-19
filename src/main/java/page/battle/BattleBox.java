@@ -4,7 +4,9 @@ import common.CommonStatic;
 import common.CommonStatic.BCAuxAssets;
 import common.CommonStatic.BattleConst;
 import common.battle.BattleField;
+import common.battle.CameraMove;
 import common.battle.FeverMode;
+import common.battle.InfoText;
 import common.battle.StageBasis;
 import common.battle.attack.ContAb;
 import common.battle.attack.ContWaveAb;
@@ -34,13 +36,16 @@ import utilpc.awt.FG2D;
 import java.awt.*;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
+import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -146,9 +151,12 @@ public interface BattleBox {
 
 			regulate();
 
+			if (applyCamera(w, h))
+				regulate();
+
 			ImgCore.set(g);
 			P rect = setP(box.getWidth(), box.getHeight());
-			sb.bg.draw(g, rect, sb.pos, midh, bf.sb.siz, (int) Math.ceil(groundHeight + (CommonStatic.getConfig().twoRow ? (h * 0.75 / 10.0) : 0) - sb.shakeOffset));
+			sb.bg.draw(g, rect, sb.pos, midh, bf.sb.siz, (int) Math.ceil(groundHeight + (CommonStatic.getConfig().twoRow ? (h * 0.75 / 10.0) : 0) - sb.shakeOffset - getCameraOffset()));
 
 			float midY = groundHeight / minSiz;
 			float y = maxH * bf.sb.siz - midh;
@@ -184,6 +192,7 @@ public interface BattleBox {
 
 			drawBtm(g);
 			drawTop(g);
+			drawInfoTexts(g);
 		}
 
 		public float getX(float x) {
@@ -232,7 +241,135 @@ public interface BattleBox {
 			if(CommonStatic.getConfig().twoRow)
 				midh = (int) (midh - h * 0.75f / 10f);
 
-			midh = (int) (midh + sb.shakeOffset);
+			midh = (int) (midh + sb.shakeOffset + getCameraOffset());
+		}
+
+		// state of the camera movement caused by abilities
+		private CameraMove camMove = null;
+		private boolean camControl = false, camFree = false, camHasHome = false;
+		// center of the view (independent of the zoom), zoom and vertical offset
+		private float camC, camS, camY, homeC, homeS;
+		private int camTick = 0;
+
+		private float getCameraOffset() {
+			return -camY * ratio * bf.sb.siz;
+		}
+
+		/**
+		 * moves the camera according to {@link StageBasis#camera}
+		 * @return true if the camera got changed
+		 */
+		private boolean applyCamera(int w, int h) {
+			int steps = Math.max(0, Math.min(30, sb.cameraTick - camTick));
+			camTick = sb.cameraTick;
+
+			CameraMove m = sb.camera;
+
+			if (m != camMove) {
+				camMove = m;
+
+				if (m != null && !m.done()) {
+					if (!camControl || camFree) {
+						camS = bf.sb.siz;
+						camC = (w / 2f - sb.pos) / camS;
+					}
+
+					if (!m.goBack)
+						camHasHome = false;
+					else if (!camHasHome) {
+						homeC = camC;
+						homeS = camS;
+						camHasHome = true;
+					}
+
+					camControl = true;
+					camFree = false;
+				}
+			}
+
+			if (!camControl)
+				return false;
+
+			if (m == null) {
+				camControl = false;
+				camHasHome = false;
+				camY = 0;
+				return true;
+			}
+
+			boolean active = !m.done();
+			// horizontal position and zoom are only controlled while moving or returning
+			boolean move = !camFree && (active || camHasHome);
+
+			float tc = camC, ts = camS, ty = 0;
+
+			if (move) {
+				if (active) {
+					if (m.zoom > 0)
+						ts = minSiz + (maxSiz - minSiz) * (m.zoom - 1) / 99f;
+
+					if (m.target != null)
+						tc = m.target.pos * ratio + off;
+					else if (m.parent == CameraMove.UNIT_BASE)
+						tc = maxW;
+					else
+						tc = 0;
+
+					// bases are the edges of the field, so they are clamped before the offset is added
+					tc = clampCenter(tc, ts, w) + m.x * ratio;
+					ty = m.y;
+				} else {
+					ts = homeS;
+					tc = homeC;
+				}
+
+				ts = Math.max(minSiz, Math.min(maxSiz, ts));
+				tc = clampCenter(tc, ts, w);
+			}
+
+			float k = 1f - (float) Math.pow(1f - m.speed / 100f, steps);
+
+			camC += (tc - camC) * k;
+			camS += (ts - camS) * k;
+			camY += (ty - camY) * k;
+
+			boolean arrived = Math.abs(tc - camC) * camS < 1f && Math.abs(ts - camS) < 0.002f && Math.abs(ty - camY) < 1f;
+
+			if (move) {
+				bf.sb.siz = arrived ? ts : camS;
+				sb.pos = Math.round(w / 2f - (arrived ? tc : camC) * bf.sb.siz);
+			}
+
+			if (!active && arrived) {
+				camControl = false;
+				camHasHome = false;
+				camY = 0;
+			}
+
+			return true;
+		}
+
+		private float clampCenter(float center, float siz, int w) {
+			float half = w / 2f / siz;
+
+			return Math.max(half, Math.min(maxW - half, center));
+		}
+
+		/**
+		 * called when the player tries to move the camera
+		 * @return false if the camera is locked
+		 */
+		private boolean takeCamera() {
+			if (!camControl)
+				return true;
+
+			if (!camFree && camMove != null && camMove.lock)
+				return false;
+
+			camFree = true;
+			camHasHome = false;
+
+			return true;
 		}
 
 		public void reset() {
@@ -409,7 +546,7 @@ public interface BattleBox {
 					int pri = sb.elu.price[i][j];
 					if (sb.elu.priceDownOrb[i][j] > 0 && sb.elu.tick[i][j] == 1)
 						pri -= pri * sb.elu.priceDownOrb[i][j] / 100;
-					boolean canPlay = pri != -1 && sb.maxCatSpawns != 0 && (sb.maxRarityNum[f.unit.rarity] == -1 || sb.entityCountRar(f.unit.rarity) < sb.maxRarityNum[f.unit.rarity] - f.du.getWill());
+					boolean canPlay = pri != -1 && sb.maxCatSpawns != 0 && (sb.maxRarityNum[f.unit.rarity] == -1 || sb.entityCountRar(f.unit.rarity) < sb.maxRarityNum[f.unit.rarity] - f.du.getWill()) && !sb.isCatLimitReached(i, j);
 
 					if (!canPlay)
 						g.colRect(x, y, iw, ih, 255, 0, 0, 100);
@@ -583,7 +720,7 @@ public interface BattleBox {
 
 				int pri = sb.elu.price[index][i];
 
-				if (pri == -1)
+				if (pri == -1 || (!isBehind && sb.isCatLimitReached(index, i)))
 					g.colRect(x, y, iw, ih, 255, 0, 0, 100);
 
 				if (sb.elu.priceDownOrb[index][i] > 0 && sb.elu.tick[index][i] == 1)
@@ -1070,6 +1207,83 @@ public interface BattleBox {
 
 			drawFeverHud(g, sb.fever, w, box.getHeight(), sb.time);
 		}
+		private final HashMap<String, FakeImage> infoImgs = new HashMap<>();
+
+		private FakeImage getInfoImage(String full, int visible, int color, boolean defaultFont) {
+			String key = defaultFont + ":" + color + ":" + visible + ":" + full;
+
+			if (infoImgs.containsKey(key))
+				return infoImgs.get(key);
+
+			if (infoImgs.size() > 256)
+				infoImgs.clear();
+
+			String part = full.substring(0, visible);
+			FakeImage img = defaultFont ? snam.generateDefaultImage(part, full, color) : snam.generateInfoImage(part, full, color);
+
+			infoImgs.put(key, img);
+
+			return img;
+		}
+
+		/**
+		 * draws the texts of {@link StageBasis#infoTexts}
+		 */
+		private void drawInfoTexts(FakeGraphics g) {
+			if (sb.infoTexts.isEmpty())
+				return;
+
+			int w = box.getWidth();
+			int h = box.getHeight();
+			float refScale = h / 720f;
+
+			for (InfoText t : sb.infoTexts) {
+				float base = t.defaultFont ? snam.getDefaultScale() : snam.getInfoScale();
+				String full = t.defaultFont ? t.text.replaceAll("\\p{Cntrl}", " ") : snam.sanitize(t.text);
+
+				if (base <= 0f || full.trim().isEmpty())
+					continue;
+
+				int visible = t.getVisibleChars(full.length());
+				float alpha = t.getAlpha();
+
+				if (visible <= 0 || alpha <= 0f)
+					continue;
+
+				// don't cut a symbol which takes two chars in half
+				if (visible < full.length() && Character.isHighSurrogate(full.charAt(visible - 1)))
+					visible++;
+
+				FakeImage fullImg = getInfoImage(full, full.length(), t.color, t.defaultFont);
+				FakeImage img = visible >= full.length() ? fullImg : getInfoImage(full, visible, t.color, t.defaultFont);
+
+				if (fullImg == null || img == null)
+					continue;
+
+				float s = base * refScale * t.size;
+
+				float bx = w / 2f;
+				float by = h / 2f;
+
+				if (t.parent != null) {
+					bx = getX(t.parent.pos);
+					by = midh - (road_h - t.parent.currentLayer * DEP) * bf.sb.siz;
+				}
+
+				// the full text decides the position, so typewriter text does not move while it is written
+				float left = bx + t.x * refScale - fullImg.getWidth() * s / 2f;
+				float top = by + t.y * refScale - fullImg.getHeight() * s / 2f;
+
+				if (alpha < 1f)
+					g.setComposite(FakeGraphics.TRANS, (int) (alpha * 255), 0);
+
+				g.drawImage(img, left, top, img.getWidth() * s, img.getHeight() * s);
+
+				if (alpha < 1f)
+					g.setComposite(FakeGraphics.DEF, 0, 0);
+			}
+		}
+
 		// fever HUD rendering
 		private static final float FEVER_SCREEN_H = 640f;
 		private static final float FEVER_POINTS_W = 268f, FEVER_POINTS_H = 42f, FEVER_POINTS_Y = 13.5f;
@@ -1257,7 +1471,8 @@ public interface BattleBox {
 		protected synchronized void drag(Point p, int button) {
 			if (mouse != null) {
 				P temp = new PP(p);
-				adjust((int) (temp.x - mouse.x), 0);
+				if (takeCamera())
+					adjust((int) (temp.x - mouse.x), 0);
 				mouse.setTo(temp);
 				reset();
 			}
@@ -1274,6 +1489,9 @@ public interface BattleBox {
 		}
 
 		private synchronized void wheeled(Point p, int ind) {
+			if (!takeCamera())
+				return;
+
 			int w = box.getWidth();
 			int h = box.getHeight();
 			float psiz = bf.sb.siz * (float) Math.pow(exp, ind);
@@ -1326,13 +1544,22 @@ public interface BattleBox {
 		}
 
 		private BufferedImage generateBufferedImage(String message) {
+			return generateBufferedImage(message, message, new Color(255, 245, 0), new Color(236, 156, 0));
+		}
+
+		/**
+		 * @param sizeRef text that decides the height of the image, so a part of a text has the same height as the full text
+		 * @param top     color of the upper part of the letters
+		 * @param bottom  color of the lower part of the letters
+		 */
+		private BufferedImage generateBufferedImage(String message, String sizeRef, Color top, Color bottom) {
 			if(valid(message)) {
 				AffineTransform affine = new AffineTransform();
 
 				FontRenderContext frc = new FontRenderContext(affine, true, false);
 
 				float w = generateWidth(message, frc);
-				float[] h = generateHeight(message, frc, affine);
+				float[] h = generateHeight(sizeRef, frc, affine);
 
 				BufferedImage img = new BufferedImage((int) (w + strokeWidth * 2 + xGap * 2), (int) (h[0] + h[1] + strokeWidth * 2 + yGap * 2), BufferedImage.TYPE_INT_ARGB_PRE);
 				FG2D g = new FG2D(img.getGraphics());
@@ -1385,7 +1612,7 @@ public interface BattleBox {
 
 					Path2D path = generatePath2D(offset, outline.getPathIterator(affine));
 
-					g.setGradient(0, 0, 0, (int) offset[1], new Color(255, 245, 0), new Color(236, 156, 0));
+					g.setGradient(0, 0, 0, (int) offset[1], top, bottom);
 					g.fillPath2D(path);
 
 					pad += generateLetterWidth(str, frc) + 4;
@@ -1394,6 +1621,119 @@ public interface BattleBox {
 				return img;
 			} else {
 				System.out.println(message + " contains invalid characters: " + getInvalids(message));
+				return null;
+			}
+		}
+
+		private static float infoScale = -1f;
+
+		//@return the text without the characters which the font can't display
+		public String sanitize(String message) {
+			if (font == null)
+				return "";
+
+			StringBuilder res = new StringBuilder();
+
+			for (int i = 0; i < message.length(); i++) {
+				char c = message.charAt(i);
+
+				if (c == ' ' || font.canDisplay(c))
+					res.append(c);
+			}
+
+			return res.toString();
+		}
+
+
+		//@return scale which makes the letters of generateInfoImage
+
+		public float getInfoScale() {
+			if (font == null)
+				return 0f;
+
+			if (infoScale < 0f) {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				float cap = (float) font.createGlyphVector(frc, "H").getVisualBounds().getHeight();
+
+				infoScale = 42f * 1.125f / (cap + strokeWidth * 2 + yGap * 2);
+			}
+
+			return infoScale;
+		}
+
+		/**
+		 * generates the image of a text
+		 * @param message the text to draw, has to be sanitized
+		 * @param full    the text which decides the height of the image, for typewriter text it is the whole text
+		 * @param color   fill color of the letters as 0xRRGGBB
+		 */
+		public FakeImage generateInfoImage(String message, String full, int color) {
+			if (font == null || message.isEmpty())
+				return null;
+
+			try {
+				Color fill = new Color(color);
+				BufferedImage img = generateBufferedImage(message, full, fill, fill);
+
+				return img == null ? null : MainBCU.builder.build(img);
+			} catch (Exception e) {
+				e.printStackTrace();
+
+				return null;
+			}
+		}
+
+		// logical font of java, which falls back to other system fonts for missing characters
+		private static final Font defaultFont = new Font(Font.DIALOG, Font.BOLD, 102);
+		private static float defaultScale = -1f;
+
+		//@return scale which makes the letters of generateDefaultImage as big as the ones of generateInfoImage
+		public float getDefaultScale() {
+			if (defaultScale < 0f) {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				float cap = (float) defaultFont.createGlyphVector(frc, "H").getVisualBounds().getHeight();
+
+				defaultScale = 42f * 1.125f / (cap + strokeWidth * 2 + yGap * 2);
+			}
+
+			return defaultScale;
+		}
+
+		/**
+		 * same as {@link #generateInfoImage}, but with the default font. The text is laid out as a whole, so
+		 * symbols made of two chars and scripts which join their letters are kept intact
+		 */
+		public FakeImage generateDefaultImage(String message, String full, int color) {
+			if (message.isEmpty())
+				return null;
+
+			try {
+				FontRenderContext frc = new FontRenderContext(new AffineTransform(), true, false);
+				Shape text = new TextLayout(message, defaultFont, frc).getOutline(null);
+				Rectangle2D bounds = text.getBounds2D();
+				Rectangle2D fullBounds = new TextLayout(full, defaultFont, frc).getOutline(null).getBounds2D();
+
+				int w = (int) Math.ceil(bounds.getWidth() + strokeWidth * 2 + xGap * 2);
+				int h = (int) Math.ceil(fullBounds.getHeight() + strokeWidth * 2 + yGap * 2);
+
+				BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
+				FG2D g = new FG2D(img.getGraphics());
+
+				g.setRenderingHint(3, 2);
+				g.enableAntialiasing();
+
+				AffineTransform move = AffineTransform.getTranslateInstance(strokeWidth + xGap - bounds.getX(), strokeWidth + yGap - fullBounds.getY());
+				Path2D path = new Path2D.Float(text, move);
+				Color fill = new Color(color);
+
+				g.drawFontOutline(path, strokeWidth * 2);
+				g.setGradient(0, 0, 0, h, fill, fill);
+				g.fillPath2D(path);
+
+				return MainBCU.builder.build(img);
+			} catch (Exception e) {
+				e.printStackTrace();
+
 				return null;
 			}
 		}

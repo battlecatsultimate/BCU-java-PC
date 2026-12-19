@@ -9,13 +9,15 @@ import page.JBTN;
 import page.Page;
 import page.SupPage;
 import page.info.StageFilterPage;
+import page.support.ExportAccess;
+import page.support.Exporter;
 
 import javax.swing.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import common.util.lang.MultiLangCont;
+import common.util.Data;
 
 public class MusicPage extends Page implements SupPage<Music> {
 
@@ -24,6 +26,7 @@ public class MusicPage extends Page implements SupPage<Music> {
 	private final JBTN back = new JBTN(0, "back");
 	private final JBTN strt = new JBTN(0, "start");
 	private final JBTN find = new JBTN(0, "stage");
+	private final JBTN expt = new JBTN(0, "export");
 
 	private final JList<Music> jlf = new JList<>();
 	private final JScrollPane jsp = new JScrollPane(jlf);
@@ -71,6 +74,7 @@ public class MusicPage extends Page implements SupPage<Music> {
 		set(strt, x, y, 50, 100, 200, 50); // start music
 		set(find, x, y, 550, 100, 200, 50); // find stage
 		set(stop, x, y, 300, 100, 200, 50); // stop music
+		set(expt, x, y, 800, 100, 200, 50); // export music
 	}
 
 	@Override
@@ -99,6 +103,15 @@ public class MusicPage extends Page implements SupPage<Music> {
 		stop.addActionListener(arg0 -> {
 			BCMusic.stopAll();
 		});
+
+		expt.addActionListener(arg0 -> {
+			Music music = jlf.getSelectedValue();
+
+			if (music == null || music.data == null || !ExportAccess.check(music.id.pack))
+				return;
+
+			new Exporter(music.data.getStream(), Data.trio(music.id.id) + ".ogg");
+		});
 	}
 
 	private final JBTN stop = new JBTN(0, "stop");
@@ -111,12 +124,10 @@ public class MusicPage extends Page implements SupPage<Music> {
 					list, music, index, isSelected, cellHasFocus
 			);
 
-			if (music != null && music.id != null &&
-					Identifier.DEF.equals(music.id.pack)) {
+			if (music != null && music.id != null) {
+				String name = music.getName();
 
-				String name = MultiLangCont.getStatic().MUSNAME.getCont(music.id.id);
-
-				if (name != null && !name.isEmpty())
+				if (!name.isEmpty())
 					label.setText(music + " - " + name);
 			}
 
@@ -127,6 +138,7 @@ public class MusicPage extends Page implements SupPage<Music> {
 		add(strt);
 		add(jsp);
 		add(find);
+		add(expt);
 		addListeners();
 		add(stop);
 	}

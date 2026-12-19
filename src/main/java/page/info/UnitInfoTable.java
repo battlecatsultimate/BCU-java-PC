@@ -55,7 +55,7 @@ public class UnitInfoTable extends Page {
 		MaskUnit du = pc ? f.du.getPCoin().improve(multi.getTalents()) : f.du;
 		List<Interpret.ProcDisplay> ls = Interpret.getAbi(du);
 		double mul = f.unit.lv.getMult(multi.getLv() + multi.getPlusLv());
-		ls.addAll(Interpret.getProc(du, new double[]{Math.round(du.getHp() * mul) * b.t().getDefMulti(), multi.getLv() + multi.getPlusLv()}));
+		ls.addAll(Interpret.getProc(du, new double[]{Math.round(du.getHp() * mul) * b.t().getDefMulti(), multi.getLv() + multi.getPlusLv(), mul}));
 		if (pc)
 			ls.add(new Interpret.ProcDisplay("", null, null));
 		proc = new JLabel[ls.size()];
@@ -73,7 +73,7 @@ public class UnitInfoTable extends Page {
 		MaskUnit du = f.maxu();
 		List<Interpret.ProcDisplay> ls = Interpret.getAbi(du);
 		double mul = f.unit.lv.getMult(multi.getLv() + multi.getPlusLv());
-		ls.addAll(Interpret.getProc(du, new double[]{Math.round(du.getHp() * mul) * b.t().getDefMulti(), multi.getLv() + multi.getPlusLv()}));
+		ls.addAll(Interpret.getProc(du, new double[]{Math.round(du.getHp() * mul) * b.t().getDefMulti(), multi.getLv() + multi.getPlusLv(), mul}));
 		boolean pc = de.du.getPCoin() != null;
 		if (pc)
 			ls.add(new Interpret.ProcDisplay("", null, null));
@@ -150,7 +150,7 @@ public class UnitInfoTable extends Page {
 		atks[1].setText(satk.toString());
 
 		List<Interpret.ProcDisplay> ls = Interpret.getAbi(ef.du);
-		ls.addAll(Interpret.getProc(ef.du, new double[]{mul, multi.getLv() + multi.getPlusLv()}));
+		ls.addAll(Interpret.getProc(ef.du, new double[]{mul, multi.getLv() + multi.getPlusLv(), mul}));
 		for (JLabel l : proc) {
 			if (l != pcoin)
 				l.setText("");

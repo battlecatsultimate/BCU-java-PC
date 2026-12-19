@@ -8,9 +8,12 @@ import page.JL;
 import page.MainLocale;
 import page.Page;
 import page.info.StageFilterPage;
+import page.support.ExportAccess;
+import page.support.Exporter;
 import utilpc.UtilPC;
 
 import javax.swing.*;
+import java.awt.image.BufferedImage;
 import java.util.Collection;
 import java.util.Vector;
 
@@ -28,6 +31,7 @@ public class CastleViewPage extends Page {
 	private final JBTN back = new JBTN(0, "back");
 	private final JCB preview = new JCB(MainLocale.PAGE, "previews");
 	private final JBTN find = new JBTN(0, "stage");
+	private final JBTN expt = new JBTN(0, "export");
 	private final JList<CastleList> jlsm = new JList<>();
 	private final JScrollPane jspsm = new JScrollPane(jlsm);
 	private final JList<CastleImg> jlst = new JList<>();
@@ -83,7 +87,8 @@ public class CastleViewPage extends Page {
 		setBounds(0, 0, x, y);
 
 		set(back, x, y, 0, 0, 200, 50); //back button
-		set(preview, x, y, 250, 0, 350, 50);
+		set(preview, x, y, 00, 50, 350, 50); //preview check
+		set(expt, x, y, 250, 0, 200, 50); // export button
 
 		set(jspsm, x, y, 50, 150, 300, 1050); // pack selector
 		set(jspst, x, y, 400, 150, 830, 1050); // castle selector
@@ -124,6 +129,15 @@ public class CastleViewPage extends Page {
 				return;
 
 			changePanel(new StageFilterPage(this, jlst.getSelectedValue().getStages()));
+		});
+
+		expt.addActionListener(x -> {
+			CastleImg castle = jlst.getSelectedValue();
+
+			if (castle == null || castle.img == null || !ExportAccess.check(castle.getID().pack))
+				return;
+
+			new Exporter((BufferedImage) castle.img.getImg().bimg(), Exporter.EXP_IMG);
 		});
 	}
 
@@ -208,6 +222,7 @@ public class CastleViewPage extends Page {
 			applyPreviews();
 		});
 		add(find);
+		add(expt);
 		add(jspsm);
 		add(jspst);
 		add(jl);
