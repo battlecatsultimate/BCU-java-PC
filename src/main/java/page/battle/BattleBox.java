@@ -248,7 +248,7 @@ public interface BattleBox {
 		private CameraMove camMove = null;
 		private boolean camControl = false, camFree = false, camHasHome = false;
 		// center of the view (independent of the zoom), zoom and vertical offset
-		private float camC, camS, camY, homeC, homeS;
+		private float camC, camS, camY, homeC, homeS, originC, originY;
 		private int camTick = 0;
 
 		private float getCameraOffset() {
@@ -273,6 +273,10 @@ public interface BattleBox {
 						camS = bf.sb.siz;
 						camC = (w / 2f - sb.pos) / camS;
 					}
+					// without a parent the movement starts from the current position of the camera
+					originC = camC;
+					originY = camControl && !camFree ? camY : 0;
+
 
 					if (!m.goBack)
 						camHasHome = false;
@@ -310,6 +314,8 @@ public interface BattleBox {
 
 					if (m.target != null)
 						tc = m.target.pos * ratio + off;
+					else if (m.parent == CameraMove.NO_PARENT)
+						tc = originC;
 					else if (m.parent == CameraMove.UNIT_BASE)
 						tc = maxW;
 					else
@@ -317,7 +323,7 @@ public interface BattleBox {
 
 					// bases are the edges of the field, so they are clamped before the offset is added
 					tc = clampCenter(tc, ts, w) + m.x * ratio;
-					ty = m.y;
+					ty = m.parent == CameraMove.NO_PARENT ? originY + m.y : m.y;
 				} else {
 					ts = homeS;
 					tc = homeC;

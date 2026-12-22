@@ -447,13 +447,13 @@ public class BCMusic extends Data {
 		// set ind to -1 to tell it's BG
 		if (b) {
 			Clip c = openFile(file);
-			c.loop(Clip.LOOP_CONTINUOUSLY);
 			if (BG != null) {
 				BG.stop();
 				BG.release();
 			}
 			BG = new BCPlayer(c, -1, loop);
 			BG.setVolume(VOL_BG);
+			c.loop(Clip.LOOP_CONTINUOUSLY);
 			BG.start();
 			return;
 		}
