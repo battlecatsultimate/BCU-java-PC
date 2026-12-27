@@ -305,9 +305,6 @@ public class BCMusic extends Data {
 	}
 
 	private static void loadSound(int ind, byte[] bytes) throws Exception {
-		if (ind == SE_SPEND_SUC || ind == SE_SPEND_REF)
-			playUI(TOUCH);
-
         ArrayDeque<BCPlayer> clips = sounds.computeIfAbsent(ind, k -> new ArrayDeque<>());
 
         BCPlayer player = clips.poll();
@@ -411,6 +408,12 @@ public class BCMusic extends Data {
 			player.restart();
 	}
 
+	//Plays the sound of a battle button being pressed down
+	public static synchronized void playTouch() {
+		if (play)
+			playUI(TOUCH);
+	}
+
 	/**
 	 * Plays the sounds that have their own UI player
 	 * @return true if the sound was played by an UI player
@@ -418,7 +421,6 @@ public class BCMusic extends Data {
 	private static boolean playUISound(int ind) {
 		switch (ind) {
 			case SE_SPEND_FAIL:
-				playUI(TOUCH);
 				playUI(INVALID);
 				return true;
 			case SE_CANNON_CHARGE:

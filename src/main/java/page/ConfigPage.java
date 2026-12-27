@@ -34,6 +34,7 @@ public class ConfigPage extends Page {
 	private final JBTN filt = new JBTN(MainLocale.PAGE, "filter" + MainBCU.FILTER_TYPE);
 	private final JBTN rlla = new JBTN(MainLocale.PAGE, "rllang");
 	private final JBTN rlpk = new JBTN(MainLocale.PAGE, "rlpks");
+	private final JBTN keyb = new JBTN("Keybinds");
 	private final JCB prel = new JCB(MainLocale.PAGE, "preload");
 	private final JCB whit = new JCB(MainLocale.PAGE, "white");
 	private final JCB refe = new JCB(MainLocale.PAGE, "axis");
@@ -201,6 +202,7 @@ public class ConfigPage extends Page {
 		set(exla, x, y, 1750, 475, 300, 50);
 		set(extt, x, y, 1750, 550, 300, 50);
 		set(rlla, x, y, 1750, 625, 300, 50);
+		set(keyb, x, y, 1750, 700, 300, 50);
 
 		set(comv, x, y, 1950, 1200, 300, 50);
 	}
@@ -220,6 +222,8 @@ public class ConfigPage extends Page {
 
 	private void addListeners() {
 		back.addActionListener(arg0 -> changePanel(getFront()));
+
+		keyb.addActionListener(arg0 -> changePanel(new KeyBindPage(getThis())));
 
 		secs.addActionListener(arg0 -> {
 			MainBCU.seconds = !MainBCU.seconds;
@@ -470,6 +474,7 @@ public class ConfigPage extends Page {
 		add(jlot);
 		add(musc);
 		add(rlla);
+		add(keyb);
 		add(exla);
 		add(extt);
 		add(jlbg);

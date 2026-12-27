@@ -6,6 +6,7 @@ import common.battle.SBCtrl;
 import common.system.P;
 import common.system.fake.FakeImage;
 import common.util.unit.Form;
+import io.BCMusic;
 import main.MainBCU;
 import page.battle.BattleBox.BBPainter;
 import page.battle.BattleBox.OuterBox;
@@ -98,6 +99,64 @@ public class BBCtrl extends BBPainter {
 				sbc.action.add(-3);
 		}
 		reset();
+	}
+
+	@Override
+	protected synchronized void press(Point p) {
+		super.press(p);
+
+		if (sbc.sb.ubase.health > 0 && sbc.sb.ebase.health > 0 && isOnButton(p))
+			BCMusic.playTouch();
+	}
+
+	//@return true if the point is on a unit button, the worker cat button or the cat cannon button
+	private boolean isOnButton(Point p) {
+		BCAuxAssets aux = CommonStatic.getBCAssets();
+		int w = box.getWidth();
+		int h = box.getHeight();
+		double hr = unir;
+		double term = hr * aux.slot[0].getImg().getWidth() * 0.2;
+		boolean twoRow = CommonStatic.getConfig().twoRow;
+
+		for (int i = 0; i < (twoRow ? 2 : 1); i++) {
+			int line = twoRow ? i : sbc.sb.frontLineup;
+
+			for (int j = 0; j < 5; j++) {
+				Form f = sbc.sb.b.lu.fs[line][j];
+
+				if (f == null)
+					continue;
+
+				FakeImage img = f.anim.getUni().getImg();
+				int iw = (int) (hr * img.getWidth());
+				int ih = (int) (hr * img.getHeight());
+				int x = (w - iw * 5) / 2 + iw * j + (int) (term * (j - 2));
+				int y;
+
+				if (twoRow)
+					y = (int) (h - (2 - i) * (ih + hr * aux.slot[0].getImg().getHeight() * 0.1));
+				else {
+					x = (w - iw * 5) / 2 + iw * j + (int) (term * (j - 2) + (line == 0 ? 0 : term / 2));
+					y = h - (int) (ih * 1.1);
+				}
+
+				if (!new PP(p).out(new P(x, y), new P(x + iw, y + ih), 0))
+					return true;
+			}
+		}
+
+		FakeImage left = aux.battle[0][0].getImg();
+		int iw = (int) (corr * left.getWidth());
+		int ih = (int) (corr * left.getHeight());
+
+		if (!new PP(p).out(new P(0, h - ih), new P(iw, h), 0))
+			return true;
+
+		FakeImage right = aux.battle[1][0].getImg();
+		iw = (int) (corr * right.getWidth());
+		ih = (int) (corr * right.getHeight());
+
+		return !new PP(p).out(new P(w - iw, h - ih), new P(w, h), 0);
 	}
 
 	@Override

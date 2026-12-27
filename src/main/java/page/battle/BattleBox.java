@@ -1484,7 +1484,7 @@ public interface BattleBox {
 			}
 		}
 
-		private synchronized void press(Point p) {
+		protected synchronized void press(Point p) {
 			mouse = new PP(p);
 		}
 

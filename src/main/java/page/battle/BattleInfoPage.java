@@ -154,12 +154,19 @@ public class BattleInfoPage extends KeyHandler implements OuterBox {
 	}
 
 	@Override
-	protected synchronized void keyTyped(KeyEvent e) {
-		if (spe > -5 && e.getKeyChar() == ',') {
+	protected synchronized void keyPressed(KeyEvent e) {
+		super.keyPressed(e);
+
+		int code = KeyBinds.codeOf(e);
+
+		if (code == KeyEvent.VK_UNDEFINED)
+			return;
+
+		if (spe > -5 && code == KeyBinds.get(KeyBinds.SPEED_DOWN)) {
 			spe--;
 			bb.reset();
 		}
-		if (spe < 5 && e.getKeyChar() == '.') {
+		if (spe < 5 && code == KeyBinds.get(KeyBinds.SPEED_UP)) {
 			spe++;
 			bb.reset();
 		}

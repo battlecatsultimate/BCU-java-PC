@@ -15,6 +15,7 @@ import common.util.Data;
 import main.MainBCU;
 import main.Opts;
 import main.Printer;
+import page.KeyBinds;
 import page.MainFrame;
 import page.MainLocale;
 import page.battle.BattleInfoPage;
@@ -296,6 +297,7 @@ public class BCUWriter extends DataIO {
 		jo.addProperty("castle_previews", MainBCU.castlePreviews);
 		jo.addProperty("author", MainBCU.author);
 		jo.addProperty("rowlayout", CommonStatic.getConfig().twoRow);
+		jo.add("keybinds", KeyBinds.write());
 		jo.addProperty("backup_file", CommonStatic.getConfig().backupFile == null ? "None" : CommonStatic.getConfig().backupFile);
 		jo.addProperty("buttonSound", MainBCU.buttonSound);
 		jo.addProperty("ann0510", MainBCU.announce0510);

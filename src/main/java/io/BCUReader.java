@@ -22,6 +22,7 @@ import main.MainBCU;
 import main.Opts;
 import main.Timer;
 import page.LoadPage;
+import page.KeyBinds;
 import page.MainFrame;
 import page.MainLocale;
 import page.battle.BattleInfoPage;
@@ -116,6 +117,9 @@ public class BCUReader extends DataIO {
 				}
 				if(jo.has("rowlayout")) {
 					CommonStatic.getConfig().twoRow = jo.get("rowlayout").getAsBoolean();
+				}
+				if(jo.has("keybinds")) {
+					KeyBinds.read(jo.getAsJsonArray("keybinds"));
 				}
 				if(jo.has("backup_file")) {
 					String value = jo.get("backup_file").getAsString();
