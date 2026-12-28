@@ -58,6 +58,7 @@ public class MainPage extends Page {
 	private final JBTN logs = new JBTN(0, "logs");
 
 	private final JBTN refr = new JBTN(0, "refrtips");
+	private final JBTN chlg = new JBTN("changelog");
 	private final JLabel tips = new JLabel();
 
 	public MainPage() {
@@ -76,10 +77,17 @@ public class MainPage extends Page {
 		tips.setBackground(BGCOLOR);
 	}
 
+	private void showChangelogDot() {
+		chlg.setHorizontalTextPosition(SwingConstants.LEADING);
+		chlg.setIcon(ChangelogPage.hasUnread() ? new NoticeDot() : null);
+	}
+
 	@Override
 	protected void renew() {
 		Runtime.getRuntime().gc();
 		curr.setEnabled(BattleInfoPage.current != null);
+		showChangelogDot();
+		ChangelogPage.checkForUpdate(this::showChangelogDot);
 		tips.setBackground(BGCOLOR);
 		refrTips();
 		setMemo();
@@ -123,6 +131,8 @@ public class MainPage extends Page {
 		set(cama, x, y, 1500, 500, 200, 50);
 
 		set(tips, x, y, 600, 900, 1100, 200);
+
+		set(chlg, x, y, 2050, 1200, 200, 50);
 	}
 
 	private void addListeners() {
@@ -173,9 +183,11 @@ public class MainPage extends Page {
 		});
 		comp.setLnr(() -> new ComparePage(this));
 		refr.setLnr(c -> refrTips());
+		chlg.setLnr(() -> new ChangelogPage(this));
 	}
 
 	private void ini() {
+		add(chlg);
 		add(vuni);
 		vuni.setToolTipText(get(MainLocale.PAGE,"vunitip"));
 
