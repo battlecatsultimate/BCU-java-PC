@@ -128,7 +128,7 @@ public class Interpret extends Data {
             Data.P_IMUATK, Data.P_DMGCUT, Data.P_DMGCAP, Data.P_IMUKB, Data.P_IMUSTOP, Data.P_IMUSLOW, Data.P_IMUWAVE, Data.P_IMUWEAK,
             Data.P_IMUWARP, Data.P_IMUCURSE, Data.P_IMUSEAL, Data.P_IMUMOVING, Data.P_IMUARMOR, Data.P_IMUPOI, Data.P_IMUPOIATK, Data.P_IMUVOLC,
             Data.P_IMUSPEED, Data.P_IMUSUMMON, Data.P_IMUCANNON, Data.P_DEATHSURGE, Data.P_BLAST, Data.P_IMUBLAST,
-            Data.P_DELAY, Data.P_IMUDELAY, Data.P_LETHARGY };
+            Data.P_DELAY, Data.P_IMUDELAY, Data.P_LETHARGY, Data.P_PAINT };
     //Filters abilities and procs that are available for units. Also gives better organization to the UI
     public static final int[] UPROCIND = {Data.P_BSTHUNT, Data.P_KB, Data.P_STOP, Data.P_SLOW, Data.P_WEAK, Data.P_BOUNTY, Data.P_CRIT, Data.P_METALKILL, Data.P_WAVE,
             Data.P_MINIWAVE, Data.P_VOLC, Data.P_MINIVOLC, Data.P_BARRIER, Data.P_DEMONSHIELD, Data.P_BREAK, Data.P_SHIELDBREAK, Data.P_WARP, Data.P_CURSE,
@@ -137,7 +137,7 @@ public class Interpret extends Data {
             Data.P_COUNTER, Data.P_IMUATK, Data.P_DMGCUT, Data.P_DMGCAP, Data.P_IMUKB, Data.P_IMUSTOP, Data.P_IMUSLOW, Data.P_IMUWAVE,
             Data.P_IMUWEAK, Data.P_IMUWARP, Data.P_IMUCURSE, Data.P_IMUSEAL, Data.P_IMUMOVING, Data.P_IMUARMOR, Data.P_IMUPOI, Data.P_IMUPOIATK,
             Data.P_IMUVOLC, Data.P_IMUSPEED, Data.P_IMUSUMMON, Data.P_DEATHSURGE, Data.P_SPIRIT, Data.P_BLAST, Data.P_IMUBLAST,
-            Data.P_DELAY, Data.P_IMUDELAY, Data.P_LETHARGY, Data.P_CDDEC };
+            Data.P_DELAY, Data.P_IMUDELAY, Data.P_LETHARGY, Data.P_CDDEC, Data.P_PAINT };
 
     private static final DecimalFormat df;
     public static String[] lvl = new String[] { "Sm", "M", "L", "XL", "XXL", "EX" };
@@ -313,7 +313,7 @@ public class Interpret extends Data {
                     + Page.get(MainLocale.UTIL, "ld2") + ": " + r, bi, null));
         }
         AtkDataModel rev = me.getRevenge();
-        for (int z = 0; z < 6; z++) {
+        for (int z = 0; z < 7; z++) {
             if (rev != null) {
                 int revs = rev.getShortPoint();
                 int revl = rev.getLongPoint();
@@ -343,6 +343,9 @@ public class Interpret extends Data {
                     break;
                 case 4:
                     rev = me.getRevive();
+                    break;
+                case 5:
+                    rev = me.getAura();
                     break;
                 default:
                     rev = null;
@@ -487,7 +490,7 @@ public class Interpret extends Data {
         }
 
         MaskAtk rev = du.getRevenge();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 7; i++) {
             if (rev != null) {
                 for (int j = 0; j < Data.PROC_TOT; j++) {
                     ProcItem item = rev.getProc().getArr(j);
@@ -515,6 +518,9 @@ public class Interpret extends Data {
                     break;
                 case 4:
                     rev = du.getRevive();
+                    break;
+                case 5:
+                    rev = du.getAura();
                     break;
                 default:
                     rev = null;
@@ -703,10 +709,27 @@ public class Interpret extends Data {
         return false;
     }
 
+    public static String getHitText(int hit) {
+        List<String> ans = new java.util.ArrayList<>();
+
+        if ((hit & common.battle.data.MaskAtk.HIT_ENEMY) != 0)
+            ans.add("enemy");
+        if ((hit & common.battle.data.MaskAtk.HIT_ALLY) != 0)
+            ans.add("ally");
+        if ((hit & common.battle.data.MaskAtk.HIT_SELF) != 0)
+            ans.add("self");
+
+        if (ans.isEmpty())
+            return hit == 0 ? "none" : "sound";
+
+        return String.join(", ", ans);
+    }
+
     public static void redefine() {
         ERARE = Page.get(MainLocale.UTIL, "er", 7);
         RARITY = Page.get(MainLocale.UTIL, "r", 6);
         TRAIT = Page.get(MainLocale.UTIL, "c", TRAIT_TOT);
+        common.util.lang.Formatter.Context.traitName = t -> t.id.pack.equals("000000") ? TRAIT[t.id.id] : t.name;
         STAR = Page.get(MainLocale.UTIL, "s", 5);
         ABIS = Page.get(MainLocale.UTIL, "a", ABI_TOT);
         SABIS = Page.get(MainLocale.UTIL, "sa", ABI_TOT);

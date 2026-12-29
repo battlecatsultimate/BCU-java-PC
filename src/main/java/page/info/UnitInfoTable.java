@@ -396,7 +396,8 @@ public class UnitInfoTable extends Page {
 		int[][] atkData = f.du.rawAtkData();
 		StringBuilder pre = new StringBuilder();
 		StringBuilder use = new StringBuilder();
-		for (int[] atkDatum : atkData) {
+		for (int i = 0; i < atkData.length; i++) {
+			int[] atkDatum = atkData[i];
 			if (pre.length() > 0)
 				pre.append(" / ");
 			if (use.length() > 0)
@@ -407,7 +408,7 @@ public class UnitInfoTable extends Page {
 			else
 				pre.append(atkDatum[1]).append("f");
 
-			use.append(atkDatum[3]);
+			use.append(Interpret.getHitText(f.du.getAtkModel(i).getHit()));
 
 		}
 		atks[3].setText(pre.toString());

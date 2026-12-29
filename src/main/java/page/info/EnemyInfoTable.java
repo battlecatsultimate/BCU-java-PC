@@ -302,7 +302,7 @@ public class EnemyInfoTable extends Page {
 				atks[i][4].setText(0, atkData[i][3] == -1 ? "igtr" : "cntr");
 				atks[i][5].setText("" + ((CustomEnemy) e.de).atks[i].specialTrait);
 				atks[i][6].setText(MainLocale.INFO, "dire");
-				atks[i][7].setText("" + atkData[i][3]);
+				atks[i][7].setText(Interpret.getHitText(e.de.getAtkModel(i).getHit()));
 			} else {
 				atks[i][4].setText("");
 				atks[i][5].setText("");
@@ -321,7 +321,7 @@ public class EnemyInfoTable extends Page {
 			atks[ind][4].setText(0, atkList.get(i).specialTrait ? "igtr" : "cntr");
 			atks[ind][5].setText("" + atkList.get(i).specialTrait);
 			atks[ind][6].setText(MainLocale.INFO, "dire");
-			atks[ind][7].setText("" + atkList.get(i).dire);
+			atks[ind][7].setText(Interpret.getHitText(atkList.get(i).getHit()));
 		}
 		if (e.de.getLimit() >= 100)
 			special[0][5].setToolTipText("<html>"

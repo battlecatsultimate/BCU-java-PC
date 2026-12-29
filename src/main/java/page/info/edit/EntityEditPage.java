@@ -197,6 +197,21 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
         return ans;
     }
 
+    public java.util.List<common.util.unit.Trait> getTraitChoices() {
+        java.util.List<common.util.unit.Trait> bc = UserProfile.getBCData().traits.getList();
+        java.util.List<common.util.unit.Trait> ans = new java.util.ArrayList<>(bc.subList(common.util.Data.TRAIT_RED, common.util.Data.TRAIT_EVA));
+        ans.addAll(bc.subList(common.util.Data.TRAIT_BARON, common.util.Data.TRAIT_VILLAIN + 1));
+
+        PackData.UserPack p = UserProfile.getUserPack(pack);
+        if (p != null) {
+            ans.addAll(p.traits.getList());
+            for (PackData.UserPack dep : UserProfile.getUserPacks())
+                if (p.desc.dependency.contains(dep.desc.id))
+                    ans.addAll(dep.traits.getList());
+        }
+        return ans;
+    }
+
     public SupPage<?> getUnitSup(IdEditor<?> edi) {
         editor = edi;
 
@@ -329,7 +344,8 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
                 + "use name \"burrow\" for attack during burrow down animation<br>"
                 + "use name \"resurface\" for attack during burrow up animation<br>"
                 + "use name \"revive\" for attack during reviving<br>"
-                + "use name \"sacrifice\" for attack on self destruct</html>");
+                + "use name \"sacrifice\" for attack on self destruct<br>"
+                + "use name \"aura\" for attack repeating while alive (pre is the interval)</html>");
         ftp.setToolTipText("<html>"
                 + "+1 for normal attack<br>"
                 + "+2 to attack kb<br>"
@@ -868,6 +884,11 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
                 ce.revi = adm;
             }
 
+            if (text.equals("aura")) {
+                remAtk(adm);
+                ce.aura = adm;
+            }
+
             if (text.equals("sacrifice")) {
                 remAtk(adm);
                 adm.pre = 1;
@@ -972,6 +993,9 @@ public abstract class EntityEditPage extends Page implements SwingEditor.EditCtr
                     break;
                 case "sacrifice":
                     ce.glas = null;
+                    break;
+                case "aura":
+                    ce.aura = null;
                     break;
                 default:
                     ce.resu = null;

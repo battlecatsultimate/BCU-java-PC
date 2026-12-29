@@ -2,6 +2,7 @@ package page.info.edit;
 
 import common.CommonStatic;
 import common.battle.data.AtkDataModel;
+import common.battle.data.MaskAtk;
 import page.*;
 import page.support.ListJtfPolicy;
 import utilpc.Interpret;
@@ -28,7 +29,7 @@ class AtkEditTable extends Page {
 	private final JTF fp0 = new JTF();
 	private final JTF fp1 = new JTF();
 	private final JTF ftp = new JTF();
-	private final JTF fdr = new JTF();
+	private final JBTN fdr = new JBTN();
 	private final JTF fct = new JTF();
 	private final JTF fab = new JTF();
 	private final JTF fmv = new JTF();
@@ -96,7 +97,7 @@ class AtkEditTable extends Page {
 		fp0.setText(String.valueOf(adm.ld0));
 		fp1.setText(String.valueOf(adm.ld1));
 		ftp.setText(String.valueOf(adm.targ));
-		fdr.setText(String.valueOf(adm.dire));
+		fdr.setText(Interpret.getHitText(adm.getHit()));
 		fct.setText(String.valueOf(adm.count));
 		fmv.setText(String.valueOf(adm.move));
 		apt.setData(adm.ce.common ? adm.ce.rep.proc : adm.proc);
@@ -140,7 +141,7 @@ class AtkEditTable extends Page {
 		set(fp0);
 		set(fp1);
 		set(ftp);
-		set(fdr);
+		add(fdr);
 		set(fct);
 		set(fab);
 		set(fmv);
@@ -155,7 +156,9 @@ class AtkEditTable extends Page {
 						+ "+32 to attack ghost<br>"
 						+ "+64 to attack entities that can revive others<br>"
 						+ "+128 to attack enter animations</html>");
-		fdr.setToolTipText("<html>direction, 1 means attack enemies<br>0 means not an attack<br>-1 means assist allies<br>2 means hit both allies and enemies<br>3 means only hit itself<br>4 means not an attack, plays sounds</html>");
+		fdr.setToolTipText("<html>who this attack hits and whether it plays sounds</html>");
+		fdr.setEnabled(editable);
+		fdr.setLnr(x -> chooseHit());
 
 		fpre.setToolTipText(
 				"<html>use 0 for random attack attaching to previous one.<br>pre=0 for first attack will invalidate it</html>");
@@ -174,6 +177,30 @@ class AtkEditTable extends Page {
 
 		isr.setLnr(x -> adm.range = isr.isSelected());
 		spt.setLnr(x -> adm.specialTrait = spt.isSelected());
+	}
+
+	private void chooseHit() {
+		int[] flags = { MaskAtk.HIT_ENEMY, MaskAtk.HIT_ALLY, MaskAtk.HIT_SELF, MaskAtk.HIT_SOUND };
+		String[] names = { "hit enemies", "hit allies", "hit self", "play sound" };
+
+		JCheckBox[] boxes = new JCheckBox[flags.length];
+
+		for (int i = 0; i < flags.length; i++)
+			boxes[i] = new JCheckBox(names[i], (adm.getHit() & flags[i]) != 0);
+
+		int ans = JOptionPane.showConfirmDialog(fdr, boxes, "targets", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+
+		if (ans != JOptionPane.OK_OPTION)
+			return;
+
+		int hit = 0;
+
+		for (int i = 0; i < flags.length; i++)
+			if (boxes[i].isSelected())
+				hit |= flags[i];
+
+		adm.setHit(hit);
+		callBack(null);
 	}
 
 	private void input(JTF jtf, String text) {
@@ -214,13 +241,6 @@ class AtkEditTable extends Page {
 				if (v < 1)
 					v = 1;
 				adm.targ = v;
-			}
-			if (jtf == fdr) {
-				if (v < -1)
-					v = -1;
-				if (v > 4)
-					v = 4;
-				adm.dire = v;
 			}
 			if (jtf == fct) {
 				if (v < 0)
