@@ -99,7 +99,7 @@ class AtkEditTable extends Page {
 		ftp.setText(String.valueOf(adm.targ));
 		fdr.setText(Interpret.getHitText(adm.getHit()));
 		fct.setText(String.valueOf(adm.count));
-		fmv.setText(String.valueOf(adm.move));
+		fmv.setText(adm.move + "," + adm.moveTime + "," + adm.moveEase);
 		apt.setData(adm.ce.common ? adm.ce.rep.proc : adm.proc);
 		int alt = adm.getAltAbi();
 		int i = 0;
@@ -159,6 +159,7 @@ class AtkEditTable extends Page {
 		fdr.setToolTipText("<html>who this attack hits and whether it plays sounds</html>");
 		fdr.setEnabled(editable);
 		fdr.setLnr(x -> chooseHit());
+		fmv.setToolTipText("<html>distance,time,easing<br>easing: -1 ease out, 0 none, 1 ease in</html>");
 
 		fpre.setToolTipText(
 				"<html>use 0 for random attack attaching to previous one.<br>pre=0 for first attack will invalidate it</html>");
@@ -247,8 +248,14 @@ class AtkEditTable extends Page {
 					v = -1;
 				adm.count = v;
 			}
-			if (jtf == fmv)
-				adm.move = v;
+			if (jtf == fmv) {
+				int[] mv = CommonStatic.parseIntsN(text);
+				if (mv.length > 0) {
+					adm.move = mv[0];
+					adm.moveTime = mv.length > 1 ? Math.max(0, mv[1]) : 0;
+					adm.moveEase = mv.length > 2 ? Math.max(-1, Math.min(1, mv[2])) : 0;
+				}
+			}
 		}
 		callBack(null);
 	}

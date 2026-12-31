@@ -30,6 +30,10 @@ public class MusicPage extends Page implements SupPage<Music> {
 
 	private final JList<Music> jlf = new JList<>();
 	private final JScrollPane jsp = new JScrollPane(jlf);
+	private final JCheckBox hsfx = new JCheckBox("hide sound effects");
+
+	//every music of this page, including hidden ones
+	private final List<Music> all = new ArrayList<>();
 
 	public MusicPage(Page p) {
 		super(p);
@@ -37,12 +41,14 @@ public class MusicPage extends Page implements SupPage<Music> {
 		for (PackData pac : UserProfile.getAllPacks())
 			mus.addAll(pac.musics.getList());
 
+		all.addAll(mus);
 		jlf.setListData(mus.toArray(new Music[0]));
 		ini();
 	}
 
 	public MusicPage(Page p, Collection<Music> mus) {
 		super(p);
+		all.addAll(mus);
 		jlf.setListData(mus.toArray(new Music[0]));
 		ini();
 	}
@@ -75,6 +81,7 @@ public class MusicPage extends Page implements SupPage<Music> {
 		set(find, x, y, 550, 100, 200, 50); // find stage
 		set(stop, x, y, 300, 100, 200, 50); // stop music
 		set(expt, x, y, 800, 100, 200, 50); // export music
+		set(hsfx, x, y, 50, 150, 400, 50); // hide sound effects
 	}
 
 	@Override
@@ -141,6 +148,22 @@ public class MusicPage extends Page implements SupPage<Music> {
 		add(expt);
 		addListeners();
 		add(stop);
+		add(hsfx);
+		hsfx.addActionListener(arg0 -> filter());
+	}
+
+	private void filter() {
+		Music selected = jlf.getSelectedValue();
+
+		jlf.setListData(all.stream().filter(m -> !hsfx.isSelected() || !isSoundEffect(m)).toArray(Music[]::new));
+
+		if (selected != null)
+			jlf.setSelectedValue(selected, true);
+	}
+
+	//we filter sound effects using the sfx/ prefix from lang files.
+	private static boolean isSoundEffect(Music music) {
+		return music.id != null && Identifier.DEF.equals(music.id.pack) && music.getName().regionMatches(true, 0, "sfx/", 0, 4);
 	}
 
 	@Override
