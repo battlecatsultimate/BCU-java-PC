@@ -488,6 +488,7 @@ public class BattleInfoPage extends KeyHandler implements OuterBox {
 
 		rply.setLnr(x -> {
 			backClicked = true;
+			BCMusic.stopCustom();
 			if (basis instanceof SBCtrl)
 				changePanel(new BattleInfoPage(getThis(), ((SBCtrl) basis).getData(), 0));
 			if (basis instanceof SBRply)

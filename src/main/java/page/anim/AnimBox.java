@@ -42,6 +42,8 @@ interface AnimBox {
 	void draw();
 
 	Point getPoint(Point p);
+
+	Ruler getRuler();
 }
 
 class BufferedAnim extends Canvas implements AnimBox {
@@ -54,6 +56,13 @@ class BufferedAnim extends Canvas implements AnimBox {
 	private EAnimD<?> ent;
 
 	private float siz = 0.5f;
+
+	private final Ruler ruler = new Ruler();
+
+	@Override
+	public Ruler getRuler() {
+		return ruler;
+	}
 
 	protected BufferedAnim() {
 		setIgnoreRepaint(true);
@@ -97,6 +106,7 @@ class BufferedAnim extends Canvas implements AnimBox {
 		gra.translate(w / 2, h * 3 / 4);
 		if (ent != null)
 			ent.draw(new FG2D(gra), ori.copy().times(-1), siz);
+		ruler.draw(new FG2D(gra), w, h, siz, (float) ori.x, (float) ori.y);
 		gra.dispose();
 		return img;
 	}
@@ -156,6 +166,13 @@ class GLAnimBox extends GLCstd implements AnimBox {
 
 	private EAnimD<?> ent;
 
+	private final Ruler ruler = new Ruler();
+
+	@Override
+	public Ruler getRuler() {
+		return ruler;
+	}
+
 	@Override
 	public void display(GLAutoDrawable drawable) {
 		GL2 gl = drawable.getGL().getGL2();
@@ -191,6 +208,7 @@ class GLAnimBox extends GLCstd implements AnimBox {
 		g.setColor(FakeGraphics.BLACK);
 		if(ent != null)
 			ent.draw(g, ori.copy().times(-1), siz);
+		ruler.draw(g, w, h, siz, (float) ori.x, (float) ori.y);
 	}
 
 	@Override

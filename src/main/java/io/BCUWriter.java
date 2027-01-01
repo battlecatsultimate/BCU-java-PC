@@ -281,6 +281,8 @@ public class BCUWriter extends DataIO {
 		jo.addProperty("prefLv", CommonStatic.getConfig().prefLevel);
 		jo.addProperty("filter", MainBCU.FILTER_TYPE);
 		jo.addProperty("play_sound", BCMusic.play);
+		jo.addProperty("mute_BG", BCMusic.muteBG);
+		jo.addProperty("mute_SE", BCMusic.muteSE);
 		jo.addProperty("volume_BG", BCMusic.VOL_BG);
 		jo.addProperty("volume_SE", BCMusic.VOL_SE);
 		jo.addProperty("volume_UI",BCMusic.VOL_UI);

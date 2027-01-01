@@ -70,6 +70,7 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 	private final JLabel infv = new OutlineText.Label("");
 	private final JLabel infm = new OutlineText.Label("");
 	private final JTG lmul = new JTG("Set speed for selected");
+	private final JCheckBox ruler = new JCheckBox("ruler");
 	private final JTF tmul = new JTF();
 	private final EditHead aep;
 
@@ -193,6 +194,11 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 	}
 
 	@Override
+	protected void mouseMoved(MouseEvent e) {
+		ab.getRuler().mouse = e.getSource() == ab ? e.getX() : -1;
+	}
+
+	@Override
 	protected void mousePressed(MouseEvent e) {
 		if (!(e.getSource() instanceof AnimBox))
 			return;
@@ -274,6 +280,7 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 
 		set(camres, x, y, 350, 0, 200, 50);
 		set(zomres, x, y, 560, 0, 200, 50);
+		set(ruler, x, y, 770, 0, 160, 50);
 
 		set(addp, x, y, 300, 750, 200, 50);
 		set(remp, x, y, 300, 800, 200, 50);
@@ -606,6 +613,8 @@ public class MaAnimEditPage extends Page implements AbEditPage {
 		add(back);
 		add(camres);
 		add(zomres);
+		add(ruler);
+		ruler.addActionListener(a -> ab.getRuler().show = ruler.isSelected());
 		add(jspu);
 		add(jspp);
 		add(jspt);

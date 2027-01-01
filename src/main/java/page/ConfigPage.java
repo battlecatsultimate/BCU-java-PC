@@ -346,6 +346,9 @@ public class ConfigPage extends Page {
 
 		musc.addActionListener(arg0 -> {
 			BCMusic.play = musc.isSelected();
+			if (BCMusic.play)
+				BCMusic.muteBG = BCMusic.muteSE = false;
+			BCMusic.setBGVol(BCMusic.VOL_BG);
 			jsbg.setEnabled(BCMusic.play);
 			jsse.setEnabled(BCMusic.play);
 			jcsnd.setEnabled(BCMusic.play);
@@ -380,16 +383,7 @@ public class ConfigPage extends Page {
 
 		stdis.addActionListener(a -> CommonStatic.getConfig().stageName = !CommonStatic.getConfig().stageName);
 
-		perfo.addActionListener(a -> {
-			cfg().performanceModeAnimation = !cfg().performanceModeAnimation;
-			cfg().performanceModeBattle = !cfg().performanceModeBattle;
-
-			if (cfg().performanceModeAnimation) {
-				Timer.p = 1000 / 60;
-			} else {
-				Timer.p = 1000 / 30;
-			}
-		});
+		perfo.addActionListener(a -> set60FPS(perfo.isSelected()));
 
 		jceff.addActionListener(a -> CommonStatic.getConfig().drawBGEffect = !CommonStatic.getConfig().drawBGEffect);
 
@@ -603,6 +597,12 @@ public class ConfigPage extends Page {
 		});
 	}
 
+	static void set60FPS(boolean on) {
+		cfg().performanceModeAnimation = on;
+		cfg().performanceModeBattle = on;
+		Timer.p = on ? 1000 / 60 : 1000 / 30;
+	}
+
 	private boolean shownLight = MainBCU.light;
 
 	private void syncTheme() {
@@ -614,7 +614,7 @@ public class ConfigPage extends Page {
 		theme.setToolTipText(MainLocale.getLoc(MainLocale.PAGE, key));
 	}
 
-	// the theme and background can also be changed from the menu bar while this page is open
+	// settings which may also be changed through the menu bar
 	@Override
 	public synchronized void onTimer(int t) {
 		super.onTimer(t);
@@ -624,6 +624,16 @@ public class ConfigPage extends Page {
 
 		if (shownLight != MainBCU.light)
 			syncTheme();
+
+		whit.setSelected(ViewBox.Conf.white);
+		refe.setSelected(cfg().ref);
+		perfo.setSelected(cfg().performanceModeAnimation);
+		reallv.setSelected(cfg().realLevel);
+		jcdly.setSelected(cfg().buttonDelay);
+		musc.setSelected(BCMusic.play);
+		jsbg.setEnabled(BCMusic.play);
+		jsse.setEnabled(BCMusic.play);
+		jcsnd.setEnabled(BCMusic.play);
 	}
 
 	private void set(JSlider sl) {

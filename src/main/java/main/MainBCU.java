@@ -387,6 +387,7 @@ public class MainBCU {
 			menu.setEnabled(true);
 
 		ast = autoSaveTime > 0 ? new AutoSaveTimer() : null;
+		MainFrame.loadIcon();
 		MainFrame.changePanel(new MainPage());
 	}
 

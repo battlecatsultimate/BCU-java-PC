@@ -1,5 +1,12 @@
 package page;
 
+import java.awt.image.BufferedImage;
+import common.system.files.VFile;
+import javax.imageio.ImageIO;
+import java.io.InputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import common.system.P;
 import main.MainBCU;
 import main.Opts;
@@ -104,6 +111,100 @@ public class MainFrame extends JFrame {
 			F.FsetBorderless(borderless);
 	}
 
+	private static String today() {
+		return new SimpleDateFormat("MM-dd").format(new Date());
+	}
+
+	// icon file to load from org/icon (month - day)
+	private static String iconName() {
+		switch (today()) {
+			case "01-01":
+				return "newyear.png";
+			default:
+				return "default.png";
+		}
+	}
+
+	// special messages added onto the window title at specific dates (month - day)
+	private static String titleMessage() {
+		switch (today()) {
+			case "01-01":
+				return " - Happy New Year! Nya!";
+			case "12-31":
+				return " - Happy New Year! Nya!";
+			case "01-15":	//date of the first commit on common (might need to double check)
+				return " - Happy Birthday Battle Cats Ultimate!";
+			case "11-15": 	//JP release date
+				return " - Happy Birthday Battle Cats!";
+			case "09-17":	// EN Release date
+				return " - Happy Birthday Battle Cats!";
+			case "12-25":
+				return " - Happy Holidays!";
+			default:
+				return "";
+		}
+	}
+
+	// default icon if no icon gets loaded
+	public static void loadIcon() {
+		try (InputStream stream = VFile.get("./org/icon/" + iconName()).getData().getStream()) {
+			BufferedImage icon = ImageIO.read(stream);
+			F.setIconImages(iconSizes(icon));
+
+			if (System.getProperty("os.name").toLowerCase(Locale.ENGLISH).contains("mac"))
+				setDockIcon(icon);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+
+	// scales icons
+	private static java.util.List<Image> iconSizes(BufferedImage icon) {
+		java.util.List<Image> list = new ArrayList<>();
+
+		for (int size : new int[] { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 })
+			if (size < Math.max(icon.getWidth(), icon.getHeight()))
+				list.add(scale(icon, size));
+
+		list.add(icon);
+		return list;
+	}
+	// scales icons part 2
+	private static BufferedImage scale(BufferedImage img, int size) {
+		int max = Math.max(img.getWidth(), img.getHeight());
+
+		while (max > size) {
+			int next = Math.max(size, max / 2);
+			int w = Math.max(1, img.getWidth() * next / max);
+			int h = Math.max(1, img.getHeight() * next / max);
+
+			BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+			Graphics2D g = out.createGraphics();
+			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+			g.drawImage(img, 0, 0, w, h, null);
+			g.dispose();
+
+			img = out;
+			max = next;
+		}
+
+		return img;
+	}
+
+	// macOS is janky
+	private static void setDockIcon(Image icon) throws Exception {
+		Object dock;
+
+		try {
+			dock = Class.forName("java.awt.Taskbar").getMethod("getTaskbar").invoke(null);
+			Class.forName("java.awt.Taskbar").getMethod("setIconImage", Image.class).invoke(dock, icon);
+		} catch (ClassNotFoundException e) {
+			Class<?> app = Class.forName("com.apple.eawt.Application");
+			dock = app.getMethod("getApplication").invoke(null);
+			app.getMethod("setDockIconImage", Image.class).invoke(dock, icon);
+		}
+	}
+
 	public static void exitAll() {
 		if (mainPanel != null)
 			mainPanel.exitAll();
@@ -145,22 +246,11 @@ public class MainFrame extends JFrame {
 	private Rectangle windowedBounds = null;
 
 	public MainFrame(String ver) {
-		super(Page.get(MainLocale.PAGE, "title") + " Ver " + ver);
-		//setIcon();
+		super(Page.get(MainLocale.PAGE, "title") + " Ver " + ver + titleMessage());
 		setLayout(null);
 		addListener();
 		sizer();
 	}
-
-	// Currently unused function used to officially add an icon to BCU, it currently works but will be left unused until an icon is oficially added to BCU assets
-	/*private void setIcon() {
-		try {
-			Image icons = ImageIO.read(new File("IconDirectoryHere.png"));
-			super.setIconImage(icons);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-	}*/
 
 	public void initialize() {
 		F = this;
@@ -261,6 +351,11 @@ public class MainFrame extends JFrame {
 		});
 
 		Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+			if (isBorderlessKey((KeyEvent) event)) {
+				SwingUtilities.invokeLater(() -> setBorderless(!MainBCU.borderless));
+				return;
+			}
+
 			if (event.getID() == KeyEvent.KEY_PRESSED && mainPanel != null)
 				mainPanel.keyPressed((KeyEvent) event);
 			if (event.getID() == KeyEvent.KEY_RELEASED && mainPanel != null)
@@ -302,6 +397,18 @@ public class MainFrame extends JFrame {
 				setCrect();
 			}
 		});
+	}
+
+	// keybind to toggle fullscreen, because for some reason, the top tool bar disappears on mac
+	private boolean isBorderlessKey(KeyEvent e) {
+		if (e.getID() != KeyEvent.KEY_PRESSED || e.getKeyCode() != KeyEvent.VK_F)
+			return false;
+
+		if (e.isAltDown() || !(e.isControlDown() || e.isMetaDown()))
+			return false;
+
+		Component c = e.getComponent();
+		return c == this || SwingUtilities.getWindowAncestor(c) == this;
 	}
 
 	private void FchangePanel(Page p) {

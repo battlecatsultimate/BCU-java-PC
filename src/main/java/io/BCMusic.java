@@ -8,8 +8,10 @@ import common.util.stage.Music;
 import javax.sound.sampled.*;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class BCMusic extends Data {
@@ -19,6 +21,7 @@ public class BCMusic extends Data {
 	public final static Map<Identifier<Music>, byte[]> CACHE_CUSTOM = new LinkedHashMap<>();
 
 	public static boolean play = true;
+	public static boolean muteBG = false, muteSE = false;
 	public static Identifier<Music> music = null;
 	public static int VOL_BG = 20, VOL_SE = 20, VOL_UI = 20;
 	private static boolean[] secall = new boolean[TOT];
@@ -36,6 +39,7 @@ public class BCMusic extends Data {
 
 	private static boolean h, h1, bh;
 
+	private static final List<BCPlayer> custom = new ArrayList<>();
 	protected static Map<Integer, ArrayDeque<BCPlayer>> sounds = new HashMap<>();
 
 	@SuppressWarnings("UnusedAssignment")
@@ -115,10 +119,38 @@ public class BCMusic extends Data {
 		}
 
 		sounds.clear();
+		stopCustom();
+	}
+
+	public static synchronized void stopCustom() {
+		custom.forEach(BCPlayer::release);
+		custom.clear();
+	}
+
+	public static boolean isMusicOff() {
+		return !play || muteBG;
+	}
+	public static boolean isSoundOff() {
+		return !play || muteSE;
+	}
+	public static synchronized void setMusicOff(boolean off) {
+		setSwitches(off, isSoundOff());
+	}
+	public static synchronized void setSoundOff(boolean off) {
+		setSwitches(isMusicOff(), off);
+	}
+	private static void setSwitches(boolean bg, boolean se) {
+		play = true;
+		muteBG = bg;
+		muteSE = se;
+		setBGVol(VOL_BG);
+
+		if (se)
+			stopCustom();
 	}
 
 	public static synchronized void clickSound() {
-		if (!play || VOL_SE == 0)
+		if (isSoundOff() || VOL_SE == 0)
 			return;
 		try {
 			if (CACHE[11] == null)
@@ -131,14 +163,14 @@ public class BCMusic extends Data {
 	}
 
 	public static synchronized void endJingle(int sfx) {
-		if (!play || End != null)
+		if (End != null)
 			return;
 		if (BG != null) {
 			BG.release();
 			BG = null;
 		}
 
-		if (VOL_UI == 0)
+		if (isSoundOff() || VOL_UI == 0)
 			return;
 
 		try {
@@ -222,8 +254,6 @@ public class BCMusic extends Data {
 	}
 
 	public static synchronized void setBG(Music f) {
-		if (!play)
-			return;
 		try {
 			if (BG != null) {
 				BG.release();
@@ -238,18 +268,18 @@ public class BCMusic extends Data {
 		VOL_BG = vol;
 
 		if (BG != null) {
-			BG.setVolume(vol);
+			BG.setVolume(isMusicOff() ? 0 : vol);
 		}
 	}
 
 	public static synchronized void setSE(int ind) {
-		if (!play || VOL_SE == 0)
+		if (isSoundOff() || VOL_SE == 0)
 			return;
 		secall[ind] = true;
 	}
 
 	public static synchronized void setSE(Identifier<Music> mus) {
-		if (!play || VOL_SE == 0)
+		if (isSoundOff() || VOL_SE == 0)
 			return;
 
 		if (mus.pack.equals(Identifier.DEF)) {
@@ -267,7 +297,7 @@ public class BCMusic extends Data {
 				Clip c = openFile(m);
 				if (c.getMicrosecondLength() < 10_000_000L)
 					CACHE_CUSTOM.put(mus, m.data.getBytes());
-				loadSound(-1, c); // TODO stop audio if battle is exited after
+				loadSound(-1, c);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -410,7 +440,7 @@ public class BCMusic extends Data {
 
 	//Plays the sound of a battle button being pressed down
 	public static synchronized void playTouch() {
-		if (play)
+		if (!isSoundOff())
 			playUI(TOUCH);
 	}
 
@@ -434,6 +464,8 @@ public class BCMusic extends Data {
 	private static void loadSound(int ind, Clip c) {
 		BCPlayer player = new BCPlayer(c, ind);
 		player.setVolume(VOL_SE);
+		if (ind == -1)
+			custom.add(player);
 
 		player.start();
 	}
@@ -454,7 +486,7 @@ public class BCMusic extends Data {
 				BG.release();
 			}
 			BG = new BCPlayer(c, -1, loop);
-			BG.setVolume(VOL_BG);
+			BG.setVolume(isMusicOff() ? 0 : VOL_BG);
 			c.loop(Clip.LOOP_CONTINUOUSLY);
 			BG.start();
 			return;

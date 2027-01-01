@@ -84,6 +84,10 @@ public class BCUReader extends DataIO {
 				}
 				MainBCU.FILTER_TYPE = jo.get("filter").getAsByte();
 				BCMusic.play = jo.get("play_sound").getAsBoolean();
+				if (jo.has("mute_BG"))
+					BCMusic.muteBG = jo.get("mute_BG").getAsBoolean();
+				if (jo.has("mute_SE"))
+					BCMusic.muteSE = jo.get("mute_SE").getAsBoolean();
 				BCMusic.VOL_BG = jo.get("volume_BG").getAsInt();
 				BCMusic.VOL_SE = jo.get("volume_SE").getAsInt();
 				if(jo.has("volume_UI")) {
