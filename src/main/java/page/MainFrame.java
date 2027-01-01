@@ -140,6 +140,8 @@ public class MainFrame extends JFrame {
 				return " - Happy Birthday Battle Cats!";
 			case "12-25":
 				return " - Happy Holidays!";
+			case "09-14":	// BCU Discord birthday
+				return " - Happy Birthday BCU Discord!";
 			default:
 				return "";
 		}
